@@ -1,0 +1,47 @@
+{
+  "version": "1.0",
+  "labKey": "web-dirtraversal-001",
+  "slug": "directory-traversal-lab",
+  "status": "active",
+  "title": "文件下载漏洞",
+  "category": "web",
+  "vulnerabilityType": "directory-traversal",
+  "difficulty": "easy",
+  "score": 100,
+  "description": "通过路径拼接缺陷读取敏感文件，掌握目录遍历漏洞利用与编码绕过。",
+  "entry": {
+    "type": "web",
+    "service": "web",
+    "urlPath": "/index.php",
+    "hostPort": 8095,
+    "containerPort": 80
+  },
+  "runtime": {
+    "type": "docker-compose",
+    "composeFile": "docker-compose.yml",
+    "workingDir": ".",
+    "maxConcurrentPerUser": 1,
+    "cooldownSeconds": 120,
+    "autoStopMinutes": 60
+  },
+  "database": {
+    "initSql": "init.sql"
+  },
+  "flags": [
+    {
+      "value": "flag{directory_traversal_master_2024}",
+      "caseSensitive": true
+    }
+  ],
+  "hints": [
+    "从普通文件读取点进入，尝试构造 ../ 路径",
+    "尝试 URL 编码绕过简单过滤",
+    "重点关注敏感配置文件与隐藏目录"
+  ],
+  "tags": [
+    "web",
+    "path-traversal",
+    "lfi",
+    "ctf"
+  ]
+}

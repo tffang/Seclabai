@@ -1,0 +1,47 @@
+{
+  "version": "1.0",
+  "labKey": "web-fileupload-001",
+  "slug": "file-upload-lab",
+  "status": "active",
+  "title": "文件上传漏洞",
+  "category": "web",
+  "vulnerabilityType": "file-upload",
+  "difficulty": "medium",
+  "score": 120,
+  "description": "通过文件扩展名、MIME 与执行路径控制不当，学习上传漏洞利用与防护。",
+  "entry": {
+    "type": "web",
+    "service": "web",
+    "urlPath": "/index.php",
+    "hostPort": 8094,
+    "containerPort": 80
+  },
+  "runtime": {
+    "type": "docker-compose",
+    "composeFile": "docker-compose.yml",
+    "workingDir": ".",
+    "maxConcurrentPerUser": 1,
+    "cooldownSeconds": 120,
+    "autoStopMinutes": 60
+  },
+  "database": {
+    "initSql": "init.sql"
+  },
+  "flags": [
+    {
+      "value": "flag{file_upload_master_2024}",
+      "caseSensitive": true
+    }
+  ],
+  "hints": [
+    "先验证前端限制与后端校验是否一致",
+    "尝试双扩展名、大小写与特殊后缀绕过",
+    "上传后定位可执行路径并触发代码执行"
+  ],
+  "tags": [
+    "web",
+    "upload",
+    "rce",
+    "ctf"
+  ]
+}

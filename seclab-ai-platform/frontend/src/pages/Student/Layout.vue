@@ -56,6 +56,17 @@
       <slot></slot>
     </main>
 
+    <!-- 页脚 -->
+    <footer class="footer">
+      <div class="footer-content">
+        <div class="footer-logo">Sec Lab</div>
+        <div class="footer-info">
+          <p>© 2024 Sec Lab. All rights reserved.</p>
+          <p>安全实验学习平台</p>
+        </div>
+      </div>
+    </footer>
+
     <!-- AI助手悬浮按钮 -->
     <div class="ai-float-btn" @click="$router.push('/student/ai-helper')">
       <i class="el-icon-robot"></i>
@@ -221,5 +232,39 @@ const logout = () => {
   .el-menu-item {
     padding: 0 8px !important;
   }
+}
+
+/* 页脚样式 */
+.footer {
+  background: rgba(15, 23, 42, 0.9);
+  border-top: 1px solid rgba(79, 172, 254, 0.2);
+  padding: 2rem 1rem;
+  margin-top: 4rem;
+}
+
+.footer-content {
+  max-width: 1200px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.footer-logo {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-bottom: 1rem;
+  background: linear-gradient(135deg, #4facfe 0%, #e052ed 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.footer-info {
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.footer-info p {
+  margin: 0.5rem 0;
 }
 </style>

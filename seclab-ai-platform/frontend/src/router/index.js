@@ -174,7 +174,7 @@ const routes = [
   {
     path: '/:pathMatch(.*)*',
     name: 'NotFound',
-    component: () => import('../pages/Student/Profile.vue'),
+    component: () => import('../pages/NotFound.vue'),
     meta: { requiresAuth: false, title: '页面不存在 - 网络安全实验平台' }
   }
 ]

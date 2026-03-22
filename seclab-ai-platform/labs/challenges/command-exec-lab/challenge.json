@@ -1,0 +1,43 @@
+{
+  "version": "1.0",
+  "labKey": "web-command-exec-001",
+  "slug": "command-exec-lab",
+  "status": "active",
+  "title": "命令执行漏洞",
+  "category": "web",
+  "vulnerabilityType": "command-execution",
+  "difficulty": "medium",
+  "score": 130,
+  "description": "通过命令拼接点实现命令注入，读取系统敏感文件获取 Flag。",
+  "entry": {
+    "type": "web",
+    "service": "web",
+    "urlPath": "/index.php",
+    "hostPort": 8102,
+    "containerPort": 80
+  },
+  "runtime": {
+    "type": "docker-compose",
+    "composeFile": "docker-compose.yml",
+    "workingDir": ".",
+    "maxConcurrentPerUser": 1,
+    "cooldownSeconds": 120,
+    "autoStopMinutes": 60
+  },
+  "flags": [
+    {
+      "value": "flag{command-execution_master_2026}",
+      "caseSensitive": true
+    }
+  ],
+  "hints": [
+    "目录参数 dir 会被拼接进系统命令",
+    "尝试命令分隔符 ; 或 &&",
+    "目标文件在 /opt/cmd_flag.txt"
+  ],
+  "tags": [
+    "web",
+    "command-execution",
+    "ctf"
+  ]
+}

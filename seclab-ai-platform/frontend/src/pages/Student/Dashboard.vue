@@ -135,7 +135,7 @@ const fetchDashboardData = async () => {
 .features-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 2rem;
+  gap: 3rem;
   position: relative;
   z-index: 1;
 }

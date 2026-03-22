@@ -1,0 +1,43 @@
+{
+  "version": "1.0",
+  "labKey": "web-xxe-001",
+  "slug": "xxe-lab",
+  "status": "active",
+  "title": "XXE 漏洞",
+  "category": "web",
+  "vulnerabilityType": "xxe",
+  "difficulty": "medium",
+  "score": 130,
+  "description": "通过外部实体注入读取服务器本地文件，在 XML 解析结果中回显 Flag。",
+  "entry": {
+    "type": "web",
+    "service": "web",
+    "urlPath": "/index.php",
+    "hostPort": 8104,
+    "containerPort": 80
+  },
+  "runtime": {
+    "type": "docker-compose",
+    "composeFile": "docker-compose.yml",
+    "workingDir": ".",
+    "maxConcurrentPerUser": 1,
+    "cooldownSeconds": 120,
+    "autoStopMinutes": 60
+  },
+  "flags": [
+    {
+      "value": "flag{xxe_master_2026}",
+      "caseSensitive": true
+    }
+  ],
+  "hints": [
+    "提交含 DOCTYPE 的 XML",
+    "定义实体 SYSTEM \"file:///opt/xxe_flag.txt\"",
+    "将实体放入 <message>&xxe;</message>"
+  ],
+  "tags": [
+    "web",
+    "xxe",
+    "ctf"
+  ]
+}

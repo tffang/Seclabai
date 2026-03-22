@@ -1,461 +1,420 @@
-<template>
-  <Layout>
-    <div class="admin-profile-container">
-      <!-- 页面标题 -->
-      <div class="page-header">
-        <h1 class="page-title">管理员中心</h1>
-        <p class="page-subtitle">管理您的个人信息和账户设置</p>
-      </div>
-
-      <!-- 个人信息和设置区域 -->
-      <div class="profile-content">
-        <!-- 左侧：个人信息 -->
-        <div class="profile-info">
-          <div class="info-card">
-            <div class="card-header">
-              <h3 class="card-title">个人信息</h3>
-            </div>
-            <div class="card-content">
-              <div class="avatar-section">
-                <div class="avatar-container">
-                  <img :src="adminInfo.avatar" alt="管理员头像" class="avatar">
-                  <div class="avatar-upload">
-                    <el-button type="primary" size="small" @click="handleAvatarUpload">
-                      <i class="el-icon-upload"></i> 更换头像
-                    </el-button>
-                  </div>
-                </div>
-              </div>
-              
-              <div class="info-item">
-                <label class="info-label">管理员ID</label>
-                <div class="info-value">{{ adminInfo.id }}</div>
-              </div>
-              <div class="info-item">
-                <label class="info-label">用户名</label>
-                <div class="info-value">{{ adminInfo.username }}</div>
-              </div>
-              <div class="info-item">
-                <label class="info-label">姓名</label>
-                <div class="info-value">{{ adminInfo.name }}</div>
-              </div>
-              <div class="info-item">
-                <label class="info-label">邮箱</label>
-                <div class="info-value">{{ adminInfo.email }}</div>
-              </div>
-              <div class="info-item">
-                <label class="info-label">手机号码</label>
-                <div class="info-value">{{ adminInfo.phone }}</div>
-              </div>
-              <div class="info-item">
-                <label class="info-label">角色</label>
-                <div class="info-value">
-                  <el-tag type="danger">{{ adminInfo.role }}</el-tag>
-                </div>
-              </div>
-              <div class="info-item">
-                <label class="info-label">最后登录时间</label>
-                <div class="info-value">{{ adminInfo.lastLoginTime }}</div>
-              </div>
-              <div class="info-item">
-                <label class="info-label">账户创建时间</label>
-                <div class="info-value">{{ adminInfo.createTime }}</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 右侧：账户设置 -->
-        <div class="profile-settings">
-          <!-- 修改密码 -->
-          <div class="setting-card">
-            <div class="card-header">
-              <h3 class="card-title">修改密码</h3>
-            </div>
-            <div class="card-content">
-              <el-form :model="passwordForm" :rules="passwordRules" ref="passwordFormRef" label-width="120px">
-                <el-form-item label="当前密码" prop="currentPassword">
-                  <el-input
-                    v-model="passwordForm.currentPassword"
-                    type="password"
-                    placeholder="请输入当前密码"
-                    show-password
-                  ></el-input>
-                </el-form-item>
-                <el-form-item label="新密码" prop="newPassword">
-                  <el-input
-                    v-model="passwordForm.newPassword"
-                    type="password"
-                    placeholder="请输入新密码"
-                    show-password
-                    maxlength="20"
-                    show-word-limit
-                  ></el-input>
-                </el-form-item>
-                <el-form-item label="确认新密码" prop="confirmPassword">
-                  <el-input
-                    v-model="passwordForm.confirmPassword"
-                    type="password"
-                    placeholder="请再次输入新密码"
-                    show-password
-                    maxlength="20"
-                    show-word-limit
-                  ></el-input>
-                </el-form-item>
-                <el-form-item>
-                  <el-button type="primary" @click="handleChangePassword">
-                    <i class="el-icon-lock"></i> 修改密码
-                  </el-button>
-                </el-form-item>
-              </el-form>
-            </div>
-          </div>
-
-          <!-- 账户设置 -->
-          <div class="setting-card">
-            <div class="card-header">
-              <h3 class="card-title">账户设置</h3>
-            </div>
-            <div class="card-content">
-              <el-form :model="accountSettings" ref="accountSettingsRef" label-width="120px">
-                <el-form-item label="接收系统通知">
-                  <el-switch v-model="accountSettings.receiveNotifications"></el-switch>
-                </el-form-item>
-                <el-form-item label="接收邮件通知">
-                  <el-switch v-model="accountSettings.receiveEmails"></el-switch>
-                </el-form-item>
-                <el-form-item label="接收短信通知">
-                  <el-switch v-model="accountSettings.receiveSms"></el-switch>
-                </el-form-item>
-                <el-form-item>
-                  <el-button type="primary" @click="handleSaveSettings">
-                    <i class="el-icon-check"></i> 保存设置
-                  </el-button>
-                </el-form-item>
-              </el-form>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </Layout>
-</template>
-
-<script setup>
-import { ref, reactive, onMounted } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+﻿<script setup>
+import { computed, onMounted, reactive, ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import { useRouter } from 'vue-router'
 import Layout from './Layout.vue'
+import { useUserStore } from '../../store/user'
 
-// 管理员信息
-const adminInfo = reactive({
-  id: '',
-  username: '',
+const router = useRouter()
+const userStore = useUserStore()
+
+const loading = ref(false)
+const editVisible = ref(false)
+const saveLoading = ref(false)
+
+const bio = ref('这个人很懒，还没有编写个人简介')
+
+const editForm = reactive({
+  studentId: '',
   name: '',
-  email: '',
-  phone: '',
-  role: '',
-  avatar: '',
-  lastLoginTime: '',
-  createTime: ''
+  gender: '',
+  major: ''
 })
 
-// 密码修改表单
 const passwordForm = reactive({
-  currentPassword: '',
+  oldPassword: '',
   newPassword: '',
   confirmPassword: ''
 })
 
-// 密码验证规则
-const passwordRules = reactive({
-  currentPassword: [
-    { required: true, message: '请输入当前密码', trigger: 'blur' }
-  ],
-  newPassword: [
-    { required: true, message: '请输入新密码', trigger: 'blur' },
-    { min: 6, max: 20, message: '新密码长度在 6 到 20 个字符', trigger: 'blur' },
-    { validator: validateNewPassword, trigger: 'blur' }
-  ],
-  confirmPassword: [
-    { required: true, message: '请再次输入新密码', trigger: 'blur' },
-    { validator: validateConfirmPassword, trigger: 'blur' }
+const displayName = computed(() => userStore.userInfo?.name || '管理员')
+
+const metaItems = computed(() => {
+  const info = userStore.userInfo || {}
+  return [
+    { label: 'UID', value: info.studentId || info.student_id || '-' },
+    { label: '角色', value: info.role || '-' },
+    { label: '岗位', value: info.major || '-' },
+    { label: '性别', value: info.gender || '-' }
   ]
 })
 
-// 表单引用
-const passwordFormRef = ref()
-const accountSettingsRef = ref()
-
-// 账户设置
-const accountSettings = reactive({
-  receiveNotifications: true,
-  receiveEmails: true,
-  receiveSms: false
-})
-
-// 验证新密码
-const validateNewPassword = (rule, value, callback) => {
-  if (value === passwordForm.currentPassword) {
-    callback(new Error('新密码不能与当前密码相同'))
-  } else {
-    callback()
-  }
+const syncEditForm = () => {
+  const info = userStore.userInfo || {}
+  editForm.studentId = info.studentId || info.student_id || ''
+  editForm.name = info.name || ''
+  editForm.gender = info.gender || ''
+  editForm.major = info.major || ''
+  passwordForm.oldPassword = ''
+  passwordForm.newPassword = ''
+  passwordForm.confirmPassword = ''
 }
 
-// 验证确认密码
-const validateConfirmPassword = (rule, value, callback) => {
-  if (value !== passwordForm.newPassword) {
-    callback(new Error('两次输入的密码不一致'))
-  } else {
-    callback()
-  }
-}
-
-// 加载管理员信息
-const loadAdminInfo = () => {
-  // TODO: 真实API接口 - 获取管理员信息
-  // axios.get('/api/admin/profile')
-  // .then(response => {
-  //   Object.assign(adminInfo, response.data)
-  // })
-  // .catch(error => {
-  //   ElMessage.error('加载管理员信息失败：' + error.message)
-  // })
-
-  // Mock数据
-  setTimeout(() => {
-    adminInfo.id = 1
-    adminInfo.username = 'admin'
-    adminInfo.name = '系统管理员'
-    adminInfo.email = 'admin@example.com'
-    adminInfo.phone = '13800138000'
-    adminInfo.role = 'admin'
-    adminInfo.avatar = 'https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png'
-    adminInfo.lastLoginTime = '2024-11-15 14:20:00'
-    adminInfo.createTime = '2024-01-01 00:00:00'
-  }, 500)
-}
-
-// 加载账户设置
-const loadAccountSettings = () => {
-  // TODO: 真实API接口 - 获取账户设置
-  // axios.get('/api/admin/settings')
-  // .then(response => {
-  //   Object.assign(accountSettings, response.data)
-  // })
-  // .catch(error => {
-  //   ElMessage.error('加载账户设置失败：' + error.message)
-  // })
-
-  // Mock数据已在初始化时设置
-}
-
-// 更换头像
-const handleAvatarUpload = () => {
-  // TODO: 实现头像上传功能
-  ElMessage.info('头像上传功能开发中...')
-}
-
-// 修改密码
-const handleChangePassword = () => {
-  if (!passwordFormRef.value) return
-  
-  passwordFormRef.value.validate((valid) => {
-    if (valid) {
-      // TODO: 真实API接口 - 修改密码
-      // axios.put('/api/admin/profile/password', passwordForm)
-      // .then(() => {
-      //   ElMessage.success('密码修改成功')
-      //   // 清空表单
-      //   passwordForm.currentPassword = ''
-      //   passwordForm.newPassword = ''
-      //   passwordForm.confirmPassword = ''
-      // })
-      // .catch(error => {
-      //   ElMessage.error('密码修改失败：' + error.message)
-      // })
-
-      // Mock修改密码
-      setTimeout(() => {
-        ElMessage.success('密码修改成功')
-        passwordForm.currentPassword = ''
-        passwordForm.newPassword = ''
-        passwordForm.confirmPassword = ''
-      }, 500)
-    } else {
-      return false
+const loadProfile = async () => {
+  loading.value = true
+  try {
+    const ok = await userStore.fetchCurrentUser()
+    if (!ok) {
+      ElMessage.error(userStore.lastError || '获取个人资料失败，请重新登录')
+      router.push('/login')
+      return
     }
-  })
+    syncEditForm()
+  } finally {
+    loading.value = false
+  }
 }
 
-// 保存账户设置
-const handleSaveSettings = () => {
-  // TODO: 真实API接口 - 保存账户设置
-  // axios.put('/api/admin/settings', accountSettings)
-  // .then(() => {
-  //   ElMessage.success('账户设置保存成功')
-  // })
-  // .catch(error => {
-  //   ElMessage.error('保存账户设置失败：' + error.message)
-  // })
+const copyUid = async () => {
+  const uid = userStore.userInfo?.studentId || userStore.userInfo?.student_id
+  if (!uid) {
+    ElMessage.warning('暂无可复制的UID')
+    return
+  }
 
-  // Mock保存设置
-  setTimeout(() => {
-    ElMessage.success('账户设置保存成功')
-  }, 300)
+  try {
+    await navigator.clipboard.writeText(uid)
+    ElMessage.success('UID已复制')
+  } catch {
+    ElMessage.warning('复制失败，请手动复制')
+  }
 }
 
-// 页面加载时初始化
-onMounted(() => {
-  loadAdminInfo()
-  loadAccountSettings()
-})
+const openEdit = () => {
+  syncEditForm()
+  editVisible.value = true
+}
+
+const saveProfile = async () => {
+  if (!editForm.studentId || !editForm.name) {
+    ElMessage.warning('账号和姓名不能为空')
+    return
+  }
+
+  const hasPasswordInput = !!(passwordForm.oldPassword || passwordForm.newPassword || passwordForm.confirmPassword)
+  if (hasPasswordInput) {
+    if (!passwordForm.oldPassword || !passwordForm.newPassword || !passwordForm.confirmPassword) {
+      ElMessage.warning('若要修改密码，请把三个密码项填写完整')
+      return
+    }
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      ElMessage.warning('两次新密码不一致')
+      return
+    }
+  }
+
+  saveLoading.value = true
+  try {
+    const profileOk = await userStore.updateUserInfo({
+      studentId: editForm.studentId,
+      name: editForm.name,
+      gender: editForm.gender,
+      major: editForm.major
+    })
+
+    if (!profileOk) {
+      ElMessage.error('资料更新失败，请稍后重试')
+      return
+    }
+
+    if (hasPasswordInput) {
+      const passwordOk = await userStore.changePassword({
+        oldPassword: passwordForm.oldPassword,
+        newPassword: passwordForm.newPassword
+      })
+      if (!passwordOk) {
+        ElMessage.error('资料已更新，但密码修改失败')
+        return
+      }
+    }
+
+    ElMessage.success(hasPasswordInput ? '资料和密码已更新' : '资料已更新')
+    editVisible.value = false
+  } finally {
+    saveLoading.value = false
+  }
+}
+
+const logout = () => {
+  userStore.logout()
+  ElMessage.success('已退出登录')
+  router.push('/login')
+}
+
+onMounted(loadProfile)
 </script>
 
-<style scoped>
-.admin-profile-container {
-  background: rgba(15, 23, 42, 0.6);
-  border-radius: 8px;
-  padding: 2rem;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
-}
+<template>
+  <Layout>
+    <div class="profile-page" v-loading="loading">
+      <h1 class="page-title">{{ displayName }} 的个人主页</h1>
 
-.page-header {
-  margin-bottom: 2rem;
+      <section class="profile-header-card">
+        <div class="banner" />
+        <div class="profile-meta">
+          <div class="avatar">{{ displayName.slice(0, 1) }}</div>
+          <div class="identity">
+            <h2>{{ displayName }}</h2>
+            <p>{{ bio }}</p>
+            <div class="identity-grid">
+              <div v-for="item in metaItems" :key="item.label" class="identity-item">
+                <span class="label">{{ item.label }}</span>
+                <span class="value">{{ item.value }}</span>
+              </div>
+            </div>
+          </div>
+          <div class="meta-actions">
+            <el-button plain type="primary" @click="copyUid">复制UID</el-button>
+            <el-button type="primary" @click="openEdit">编辑资料</el-button>
+            <el-button @click="logout">退出</el-button>
+          </div>
+        </div>
+      </section>
+
+      <section class="content-grid">
+        <div class="left-column">
+          <el-card class="panel-card">
+            <template #header>
+              <div class="panel-title">个人简述</div>
+            </template>
+            <div class="bio-box">{{ bio }}</div>
+          </el-card>
+
+          <el-card class="panel-card">
+            <template #header>
+              <div class="panel-title">系统动态</div>
+            </template>
+            <div class="empty-box">暂无系统动态</div>
+          </el-card>
+        </div>
+
+        <div class="right-column">
+          <el-card class="panel-card side-card">
+            <template #header>
+              <div class="panel-title">管理成就</div>
+            </template>
+            <div class="empty-box">暂无管理成就</div>
+          </el-card>
+
+          <el-card class="panel-card side-card">
+            <template #header>
+              <div class="panel-title">操作记录</div>
+            </template>
+            <div class="empty-box small">暂无操作记录</div>
+          </el-card>
+        </div>
+      </section>
+
+      <el-dialog v-model="editVisible" title="编辑资料（含改密码）" width="560px">
+        <el-form label-position="top">
+          <el-form-item label="账号">
+            <el-input v-model="editForm.studentId" />
+          </el-form-item>
+          <el-form-item label="姓名">
+            <el-input v-model="editForm.name" />
+          </el-form-item>
+          <el-form-item label="性别">
+            <el-select v-model="editForm.gender" placeholder="请选择性别">
+              <el-option label="男" value="男" />
+              <el-option label="女" value="女" />
+              <el-option label="保密" value="保密" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="岗位">
+            <el-input v-model="editForm.major" />
+          </el-form-item>
+
+          <div class="divider">如需修改密码再填写下面三项</div>
+
+          <el-form-item label="原密码">
+            <el-input v-model="passwordForm.oldPassword" type="password" show-password />
+          </el-form-item>
+          <el-form-item label="新密码">
+            <el-input v-model="passwordForm.newPassword" type="password" show-password />
+          </el-form-item>
+          <el-form-item label="确认新密码">
+            <el-input v-model="passwordForm.confirmPassword" type="password" show-password />
+          </el-form-item>
+        </el-form>
+        <template #footer>
+          <el-button @click="editVisible = false">取消</el-button>
+          <el-button type="primary" :loading="saveLoading" @click="saveProfile">保存</el-button>
+        </template>
+      </el-dialog>
+    </div>
+  </Layout>
+</template>
+
+<style scoped>
+.profile-page {
+  padding: 8px 0 20px;
+  color: var(--text-primary);
 }
 
 .page-title {
-  font-size: 1.8rem;
-  font-weight: 600;
-  margin: 0 0 0.5rem 0;
+  margin: 0 0 14px;
+  font-size: 30px;
+  font-family: 'Trebuchet MS', 'PingFang SC', sans-serif;
 }
 
-.page-subtitle {
-  color: var(--text-secondary);
-  margin: 0;
+.profile-header-card {
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(15, 23, 42, 0.62);
+  box-shadow: 0 10px 26px rgba(2, 6, 23, 0.35);
 }
 
-/* 个人信息和设置区域 */
-.profile-content {
+.banner {
+  height: 240px;
+  background-image:
+    radial-gradient(circle at 78% 30%, rgba(59, 130, 246, 0.28), transparent 34%),
+    radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.12) 1px, transparent 0),
+    linear-gradient(135deg, #0b1220, #0f172a 46%, #17233a);
+  background-size: cover, 24px 24px, cover;
+}
+
+.profile-meta {
   display: grid;
-  grid-template-columns: 350px 1fr;
-  gap: 2rem;
-}
-
-/* 个人信息 */
-.profile-info {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-
-.info-card, .setting-card {
-  background: rgba(15, 23, 42, 0.8);
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  padding: 1.5rem;
-}
-
-.card-header {
-  margin-bottom: 1.5rem;
-}
-
-.card-title {
-  font-size: 1.2rem;
-  font-weight: 600;
-  margin: 0;
-  padding-bottom: 0.5rem;
-  border-bottom: 1px solid var(--border-color);
-}
-
-/* 头像部分 */
-.avatar-section {
-  margin-bottom: 1.5rem;
-}
-
-.avatar-container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1rem;
+  grid-template-columns: auto 1fr auto;
+  gap: 16px;
+  padding: 16px 18px 18px;
+  align-items: start;
 }
 
 .avatar {
-  width: 120px;
-  height: 120px;
+  width: 96px;
+  height: 96px;
   border-radius: 50%;
-  object-fit: cover;
-  border: 3px solid var(--primary-color);
+  border: 4px solid #60a5fa;
+  background: #1e3a8a;
+  color: #dbeafe;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 34px;
+  font-weight: 700;
+  margin-top: -58px;
 }
 
-.avatar-upload {
+.identity h2 {
+  margin: 0;
+  font-size: 30px;
+  color: #60a5fa;
+}
+
+.identity p {
+  margin: 6px 0 10px;
+  color: var(--text-tertiary);
+}
+
+.identity-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.identity-item {
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 10px;
+  padding: 7px 10px;
+  background: rgba(15, 23, 42, 0.45);
   display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.identity-item .label {
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.identity-item .value {
+  color: #e2e8f0;
+  font-size: 13px;
+}
+
+.meta-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.content-grid {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: 1.9fr 0.9fr;
+  gap: 14px;
+}
+
+.left-column,
+.right-column {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.panel-card {
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(15, 23, 42, 0.58);
+}
+
+.panel-title {
+  font-size: 22px;
+  color: #e2e8f0;
+  font-family: 'Trebuchet MS', 'PingFang SC', sans-serif;
+}
+
+.bio-box,
+.empty-box {
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(15, 23, 42, 0.35);
+  color: #cbd5e1;
+  padding: 12px;
+  min-height: 64px;
+}
+
+.empty-box {
+  min-height: 150px;
+  display: flex;
+  align-items: center;
   justify-content: center;
 }
 
-/* 信息项 */
-.info-item {
-  margin-bottom: 1rem;
-  display: flex;
-  align-items: center;
+.empty-box.small {
+  min-height: 96px;
 }
 
-.info-label {
-  width: 80px;
-  color: var(--text-secondary);
-  font-size: 0.95rem;
+.divider {
+  margin: 4px 0 12px;
+  color: #94a3b8;
+  font-size: 12px;
 }
 
-.info-value {
-  flex: 1;
-  font-size: 0.95rem;
-}
-
-/* 账户设置 */
-.profile-settings {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-
-/* 表单样式 */
-.el-form {
-  max-width: 600px;
-}
-
-.el-form-item {
-  margin-bottom: 1.5rem;
-}
-
-/* 响应式设计 */
-@media (max-width: 768px) {
-  .admin-profile-container {
-    padding: 1rem;
+@media (max-width: 1200px) {
+  .content-grid {
+    grid-template-columns: 1fr;
   }
+}
 
-  .profile-content {
+@media (max-width: 900px) {
+  .profile-meta {
     grid-template-columns: 1fr;
   }
 
-  .info-item {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.25rem;
-  }
-
-  .info-label {
-    width: auto;
-  }
-}
-
-@media (max-width: 480px) {
-  .card-content {
-    padding: 0;
-  }
-
   .avatar {
-    width: 100px;
-    height: 100px;
+    margin-top: -54px;
+  }
+
+  .meta-actions {
+    justify-content: flex-start;
+  }
+
+  .identity-grid {
+    grid-template-columns: 1fr;
   }
 }
 </style>

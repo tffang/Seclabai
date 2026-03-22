@@ -1,0 +1,43 @@
+{
+  "version": "1.0",
+  "labKey": "web-file-include-001",
+  "slug": "file-include-lab",
+  "status": "active",
+  "title": "文件包含漏洞",
+  "category": "web",
+  "vulnerabilityType": "file-include",
+  "difficulty": "medium",
+  "score": 120,
+  "description": "通过可控 include 路径触发本地文件包含，读取敏感脚本内容并获取 Flag。",
+  "entry": {
+    "type": "web",
+    "service": "web",
+    "urlPath": "/index.php",
+    "hostPort": 8103,
+    "containerPort": 80
+  },
+  "runtime": {
+    "type": "docker-compose",
+    "composeFile": "docker-compose.yml",
+    "workingDir": ".",
+    "maxConcurrentPerUser": 1,
+    "cooldownSeconds": 120,
+    "autoStopMinutes": 60
+  },
+  "flags": [
+    {
+      "value": "flag{file-include_master_2026}",
+      "caseSensitive": true
+    }
+  ],
+  "hints": [
+    "page 参数未做路径限制",
+    "先尝试正常路径 pages/home.php",
+    "目标文件可尝试 /opt/include_flag.php"
+  ],
+  "tags": [
+    "web",
+    "file-include",
+    "ctf"
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "version": "1.0",
+  "labKey": "web-framework-001",
+  "slug": "framework-lab",
+  "status": "active",
+  "title": "框架漏洞",
+  "category": "web",
+  "vulnerabilityType": "framework",
+  "difficulty": "hard",
+  "score": 150,
+  "description": "学习 Web 框架路由、模板与序列化相关漏洞的排查与防护。",
+  "entry": {
+    "type": "web",
+    "service": "web",
+    "urlPath": "/index.php",
+    "hostPort": 8107,
+    "containerPort": 80
+  },
+  "runtime": {
+    "type": "docker-compose",
+    "composeFile": "docker-compose.yml",
+    "workingDir": ".",
+    "maxConcurrentPerUser": 1,
+    "cooldownSeconds": 120,
+    "autoStopMinutes": 60
+  },
+  "flags": [
+    {
+      "value": "flag{framework_master_2026}",
+      "caseSensitive": true
+    }
+  ],
+  "hints": [
+    "关注路由参数与模板渲染入口",
+    "检查调试模式与错误回显",
+    "结合框架版本核对漏洞公告"
+  ],
+  "tags": [
+    "web",
+    "framework",
+    "ctf"
+  ]
+}

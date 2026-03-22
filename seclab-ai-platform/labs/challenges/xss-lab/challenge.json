@@ -1,0 +1,43 @@
+{
+  "version": "1.0",
+  "labKey": "web-xss-001",
+  "slug": "xss-lab",
+  "status": "active",
+  "title": "XSS 漏洞",
+  "category": "web",
+  "vulnerabilityType": "xss",
+  "difficulty": "easy",
+  "score": 100,
+  "description": "通过反射型与存储型 XSS 注入脚本，观察未过滤输出导致的前端执行风险。",
+  "entry": {
+    "type": "web",
+    "service": "web",
+    "urlPath": "/index.php",
+    "hostPort": 8101,
+    "containerPort": 80
+  },
+  "runtime": {
+    "type": "docker-compose",
+    "composeFile": "docker-compose.yml",
+    "workingDir": ".",
+    "maxConcurrentPerUser": 1,
+    "cooldownSeconds": 120,
+    "autoStopMinutes": 60
+  },
+  "flags": [
+    {
+      "value": "flag{xss_master_2026}",
+      "caseSensitive": true
+    }
+  ],
+  "hints": [
+    "反射参数 q 直接回显，可先测试 <script>alert(1)</script>",
+    "留言墙内容会原样渲染，可尝试 <img src=x onerror=alert(1)>",
+    "触发脚本特征后页面会给出 Flag"
+  ],
+  "tags": [
+    "web",
+    "xss",
+    "ctf"
+  ]
+}

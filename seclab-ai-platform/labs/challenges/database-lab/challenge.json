@@ -1,0 +1,43 @@
+{
+  "version": "1.0",
+  "labKey": "web-database-001",
+  "slug": "database-lab",
+  "status": "active",
+  "title": "数据库漏洞",
+  "category": "web",
+  "vulnerabilityType": "database",
+  "difficulty": "hard",
+  "score": 160,
+  "description": "学习数据库配置不当、权限过大与审计缺失导致的数据风险治理。",
+  "entry": {
+    "type": "web",
+    "service": "web",
+    "urlPath": "/index.php",
+    "hostPort": 8109,
+    "containerPort": 80
+  },
+  "runtime": {
+    "type": "docker-compose",
+    "composeFile": "docker-compose.yml",
+    "workingDir": ".",
+    "maxConcurrentPerUser": 1,
+    "cooldownSeconds": 120,
+    "autoStopMinutes": 60
+  },
+  "flags": [
+    {
+      "value": "flag{database_master_2026}",
+      "caseSensitive": true
+    }
+  ],
+  "hints": [
+    "检查数据库连接账号权限",
+    "评估敏感操作是否审计",
+    "验证备份与恢复链路安全"
+  ],
+  "tags": [
+    "web",
+    "database",
+    "ctf"
+  ]
+}

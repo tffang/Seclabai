@@ -1,0 +1,44 @@
+{
+  "version": "1.0",
+  "labKey": "web-dirlab-001",
+  "slug": "dir-lab",
+  "status": "draft",
+  "title": "目录访问漏洞靶场（待补齐）",
+  "category": "web",
+  "vulnerabilityType": "directory-traversal",
+  "difficulty": "easy",
+  "score": 100,
+  "description": "该题目当前仅有数据库初始化脚本，尚未补齐 Dockerfile、compose 与 web 业务代码。",
+  "entry": {
+    "type": "web",
+    "service": "web",
+    "urlPath": "/",
+    "hostPort": 0,
+    "containerPort": 80
+  },
+  "runtime": {
+    "type": "docker-compose",
+    "composeFile": "docker-compose.yml",
+    "workingDir": ".",
+    "maxConcurrentPerUser": 1,
+    "cooldownSeconds": 120,
+    "autoStopMinutes": 60
+  },
+  "database": {
+    "initSql": "init.sql"
+  },
+  "flags": [],
+  "hints": [
+    "先补齐容器文件，再设置具体题面与 Flag"
+  ],
+  "missingFiles": [
+    "docker-compose.yml",
+    "Dockerfile",
+    "web/index.php"
+  ],
+  "tags": [
+    "web",
+    "draft"
+  ]
+}
+

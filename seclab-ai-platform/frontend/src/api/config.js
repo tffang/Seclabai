@@ -1,42 +1,52 @@
-import axios from 'axios'
+﻿import axios from 'axios'
+import { ElMessage } from 'element-plus'
 
-// 创建axios实例
+const baseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8999/api'
+
 const apiClient = axios.create({
-  baseURL: 'http://localhost:8080/api', // 后端API的基础URL
-  timeout: 10000, // 请求超时时间
+  baseURL,
+  timeout: 10000,
   headers: {
     'Content-Type': 'application/json'
   }
 })
 
-// 请求拦截器
 apiClient.interceptors.request.use(
-  config => {
-    // 从localStorage获取token
+  (config) => {
     const token = localStorage.getItem('token')
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
     }
     return config
   },
-  error => {
-    return Promise.reject(error)
-  }
+  (error) => Promise.reject(error)
 )
 
-// 响应拦截器
 apiClient.interceptors.response.use(
-  response => {
-    return response.data
-  },
-  error => {
-    // 打印完整的错误信息
-    console.log('API错误:', error)
-    if (error.response) {
-      console.log('错误响应:', error.response)
-      console.log('错误状态:', error.response.status)
-      console.log('错误数据:', error.response.data)
+  (response) => response.data,
+  (error) => {
+    const status = error.response?.status
+    const message = error.response?.data?.message
+    const requestUrl = error.config?.url || ''
+    const isAuthRequest = requestUrl.includes('/auth/login') || requestUrl.includes('/auth/register')
+
+    if (status === 401 && !isAuthRequest) {
+      ElMessage.error(message || '登录已过期，请重新登录')
+      localStorage.removeItem('userInfo')
+      localStorage.removeItem('token')
+      localStorage.removeItem('isLoggedIn')
+      window.location.href = '/login'
+      return Promise.reject(error)
     }
+
+    if (error.response) {
+      ElMessage.error(message || '请求失败')
+    } else if (error.request) {
+      ElMessage.error('网络错误，无法连接到后端服务')
+    } else {
+      ElMessage.error('请求配置错误')
+    }
+
     return Promise.reject(error)
   }
 )

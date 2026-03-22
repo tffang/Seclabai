@@ -1,22 +1,26 @@
 # Dependencies
 node_modules/
 **/node_modules/
-package-lock.json
-**/package-lock.json
 
 # Build outputs
 dist/
 build/
+coverage/
+
+# Logs
 *.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# Runtime data
+# Runtime and temp
 *.pid
 *.seed
 *.pid.lock
+*.tmp
+*.temp
+.cache/
 
 # Environment variables
 .env
@@ -25,7 +29,7 @@ pnpm-debug.log*
 .env.test.local
 .env.production.local
 
-# Editor directories and files
+# Editor and OS
 .vscode/
 .idea/
 *.suo
@@ -33,30 +37,11 @@ pnpm-debug.log*
 *.njsproj
 *.sln
 *.sw?
-
-# OS files
 .DS_Store
 Thumbs.db
 
-# Test files
-*.test.js
-*.spec.js
-coverage/
-
-# Temporary files
-*.tmp
-*.temp
-.cache/
-
-# Database files
+# Database and uploads
 *.db
 *.sqlite
 *.sqlite3
-
-# JSON files (excluding configs)
-*.json
-!package.json
-!package-lock.json
-!vite.config.js
-!db-config.js
-!*.config.json
+backend/uploads/

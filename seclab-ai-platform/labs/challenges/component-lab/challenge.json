@@ -1,0 +1,43 @@
+{
+  "version": "1.0",
+  "labKey": "web-component-001",
+  "slug": "component-lab",
+  "status": "active",
+  "title": "组件漏洞",
+  "category": "web",
+  "vulnerabilityType": "component",
+  "difficulty": "hard",
+  "score": 150,
+  "description": "学习第三方组件历史漏洞利用链与补丁验证方法，提升依赖治理能力。",
+  "entry": {
+    "type": "web",
+    "service": "web",
+    "urlPath": "/index.php",
+    "hostPort": 8106,
+    "containerPort": 80
+  },
+  "runtime": {
+    "type": "docker-compose",
+    "composeFile": "docker-compose.yml",
+    "workingDir": ".",
+    "maxConcurrentPerUser": 1,
+    "cooldownSeconds": 120,
+    "autoStopMinutes": 60
+  },
+  "flags": [
+    {
+      "value": "flag{component_master_2026}",
+      "caseSensitive": true
+    }
+  ],
+  "hints": [
+    "识别组件版本并比对已知漏洞",
+    "构建最小化复现请求",
+    "验证补丁前后行为差异"
+  ],
+  "tags": [
+    "web",
+    "component",
+    "ctf"
+  ]
+}

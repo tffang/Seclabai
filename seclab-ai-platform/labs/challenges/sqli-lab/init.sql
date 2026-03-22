@@ -1,0 +1,23 @@
+-- SQL注入实验数据库初始化脚本
+SET NAMES utf8mb4;
+SET CHARACTER SET utf8mb4;
+SET character_set_connection=utf8mb4;
+
+-- 创建数据库（如果不存在）
+CREATE DATABASE IF NOT EXISTS sqli_lab;
+USE sqli_lab;
+
+-- 创建用户表
+CREATE TABLE IF NOT EXISTS users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(50) NOT NULL,
+    password VARCHAR(255) NOT NULL,
+    email VARCHAR(100),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- 插入测试数据
+INSERT INTO users (username, password, email) VALUES
+('admin', 'admin123', 'admin@example.com'),
+('user1', 'password123', 'user1@example.com'),
+('test', 'test123', 'test@example.com');

@@ -1,0 +1,47 @@
+{
+  "version": "1.0",
+  "labKey": "web-sqli-001",
+  "slug": "sqli-lab",
+  "status": "active",
+  "title": "SQL 注入漏洞",
+  "category": "web",
+  "vulnerabilityType": "sql-injection",
+  "difficulty": "easy",
+  "score": 100,
+  "description": "通过字符型、数字型与注释绕过三个步骤，学习 SQL 注入利用与防护思路。",
+  "entry": {
+    "type": "web",
+    "service": "web",
+    "urlPath": "/index.php",
+    "hostPort": 8091,
+    "containerPort": 80
+  },
+  "runtime": {
+    "type": "docker-compose",
+    "composeFile": "docker-compose.yml",
+    "workingDir": ".",
+    "maxConcurrentPerUser": 1,
+    "cooldownSeconds": 120,
+    "autoStopMinutes": 60
+  },
+  "database": {
+    "initSql": "init.sql"
+  },
+  "flags": [
+    {
+      "value": "flag{sql_injection_master_2024}",
+      "caseSensitive": true
+    }
+  ],
+  "hints": [
+    "尝试闭合单引号并构造永真条件",
+    "观察数字型参数与字符型参数的拼接差异",
+    "使用注释符截断后续条件"
+  ],
+  "tags": [
+    "web",
+    "sql",
+    "mysql",
+    "ctf"
+  ]
+}

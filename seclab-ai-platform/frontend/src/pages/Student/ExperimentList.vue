@@ -1,547 +1,432 @@
-<template>
+﻿<template>
   <Layout>
-    <div class="experiment-list-container">
-      <!-- 页面标题 -->
-      <div class="page-header">
-        <h1 class="page-title">实验列表</h1>
-      </div>
-
-      <!-- 实验统计 -->
-      <div class="experiment-stats">
-        <div class="stat-card">
-          <div class="stat-number">{{ totalExperiments }}</div>
-          <div class="stat-label">总实验数</div>
+    <div class="experiments-page" v-loading="loading">
+      <section class="hero-card">
+        <div>
+          <p class="hero-breadcrumb">实验模块 / 攻防实战</p>
+          <h1>实验列表</h1>
+          <p class="hero-sub">选择一个实验，开始你的漏洞分析与攻防训练。</p>
         </div>
-        <div class="stat-card completed">
-          <div class="stat-number">{{ completedExperiments }}</div>
-          <div class="stat-label">已完成</div>
+        <div class="hero-stats">
+          <div class="hero-stat">
+            <strong>{{ totalExperiments }}</strong>
+            <span>实验总数</span>
+          </div>
+          <div class="hero-stat done">
+            <strong>{{ completedExperiments }}</strong>
+            <span>已攻克</span>
+          </div>
+          <div class="hero-stat process">
+            <strong>{{ inProgressExperiments }}</strong>
+            <span>进行中</span>
+          </div>
+          <div class="hero-stat wait">
+            <strong>{{ notStartedExperiments }}</strong>
+            <span>待挑战</span>
+          </div>
         </div>
-        <div class="stat-card available">
-          <div class="stat-number">{{ availableExperiments }}</div>
-          <div class="stat-label">可开始</div>
-        </div>
-        <div class="stat-card locked">
-          <div class="stat-number">{{ lockedExperiments }}</div>
-          <div class="stat-label">未解锁</div>
-        </div>
-      </div>
+      </section>
 
-      <!-- 筛选区域 -->
-      <div class="filter-section">
-        <div class="filter-controls">
-          <el-select v-model="filterOptions.type" placeholder="全部类型" size="small">
-            <el-option label="全部类型" value=""></el-option>
-            <el-option label="Web安全" value="web"></el-option>
-            <el-option label="系统安全" value="system"></el-option>
-            <el-option label="网络安全" value="network"></el-option>
-          </el-select>
+      <section class="toolbar-card">
+        <el-input
+          v-model="keyword"
+          placeholder="搜索实验名称或描述"
+          clearable
+          class="search-input"
+        />
+        <el-select v-model="difficultyFilter" placeholder="难度筛选" class="tool-select" clearable>
+          <el-option label="全部难度" value="" />
+          <el-option label="基础" value="easy" />
+          <el-option label="进阶" value="medium" />
+          <el-option label="高阶" value="hard" />
+        </el-select>
+        <el-select v-model="statusFilter" placeholder="进度筛选" class="tool-select" clearable>
+          <el-option label="全部进度" value="" />
+          <el-option label="已完成" value="completed" />
+          <el-option label="进行中" value="in_progress" />
+          <el-option label="未开始" value="not_started" />
+        </el-select>
+      </section>
 
-          <el-select v-model="filterOptions.difficulty" placeholder="全部难度" size="small">
-            <el-option label="全部难度" value=""></el-option>
-            <el-option label="基础" value="easy"></el-option>
-            <el-option label="进阶" value="medium"></el-option>
-            <el-option label="高级" value="hard"></el-option>
-          </el-select>
-
-          <el-select v-model="filterOptions.status" placeholder="全部状态" size="small">
-            <el-option label="全部状态" value=""></el-option>
-            <el-option label="已完成" value="completed"></el-option>
-            <el-option label="可开始" value="available"></el-option>
-            <el-option label="未解锁" value="locked"></el-option>
-          </el-select>
-        </div>
-
-        <div class="search-box">
-          <el-input
-            placeholder="搜索实验名称或描述..."
-            v-model="filterOptions.search"
-            clearable
-            size="small"
-          >
-            <template #prepend>
-              <i class="el-icon-search"></i>
-            </template>
-          </el-input>
-        </div>
-      </div>
-
-      <!-- 实验列表 -->
-      <div class="experiment-grid">
-        <div
-          v-for="experiment in filteredExperiments"
-          :key="experiment.id"
-          class="experiment-card"
-          :class="experiment.status"
+      <section class="list-grid">
+        <article
+          v-for="item in filteredExperiments"
+          :key="item.id"
+          class="exp-card"
+          @click="openExperiment(item.id)"
         >
-          <!-- 实验标题和状态 -->
-          <div class="experiment-header">
-            <h3 class="experiment-title">
-              <el-icon class="experiment-icon">
-                <i :class="experiment.iconClass"></i>
-              </el-icon>
-              {{ experiment.title }}
-            </h3>
-            <div class="experiment-status">
-              <el-tag :type="experiment.statusType" size="small">
-                {{ experiment.statusText }}
-              </el-tag>
-            </div>
+          <header class="exp-head">
+            <h3>{{ item.title }}</h3>
+            <span :class="['level-tag', item.difficultyKey]">{{ item.difficultyText }}</span>
+          </header>
+
+          <p class="exp-desc">{{ item.excerpt }}</p>
+
+          <div class="exp-meta">
+            <span>分值 {{ item.score }}</span>
+            <span>提交 {{ item.submitCount }} 次</span>
+            <span>{{ item.lastSubmitText }}</span>
           </div>
 
-          <!-- 实验评分和通过率 -->
-          <div class="experiment-metrics">
-            <div class="metric-item">
-              <el-rate
-                v-model="experiment.rating"
-                disabled
-                text-color="#ff9900"
-                score-template="{value}"
-              ></el-rate>
+          <div class="exp-progress">
+            <div class="progress-text">
+              <span>{{ item.statusText }}</span>
+              <strong>{{ item.progressPercent }}%</strong>
             </div>
-            <div class="metric-item">
-              <span class="metric-label">通过率</span>
-              <span class="metric-value">{{ experiment.passRate }}%</span>
-            </div>
-            <div class="metric-item">
-              <span class="metric-label">挑战数</span>
-              <span class="metric-value">{{ experiment.challengeCount }}</span>
-            </div>
+            <el-progress
+              :percentage="item.progressPercent"
+              :show-text="false"
+              :stroke-width="7"
+              :color="progressColor(item)"
+            />
           </div>
 
-          <!-- 实验描述 -->
-          <p class="experiment-description">{{ experiment.description }}</p>
-
-          <!-- 实验标签 -->
-          <div class="experiment-tags">
-            <el-tag v-for="tag in experiment.tags" :key="tag" size="mini">{{ tag }}</el-tag>
+          <div class="exp-action">
+            <el-button type="primary" @click.stop="openExperiment(item.id)">进入实验</el-button>
           </div>
+        </article>
 
-          <!-- 操作按钮 -->
-          <el-button
-            type="primary"
-            size="small"
-            @click="startExperiment(experiment.id)"
-            :disabled="experiment.status === 'locked'"
-          >
-            {{ experiment.buttonText }} <i class="el-icon-right"></i>
-          </el-button>
+        <div v-if="!loading && filteredExperiments.length === 0" class="empty-card">
+          当前筛选条件下暂无实验。
         </div>
-      </div>
+      </section>
     </div>
   </Layout>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import Layout from './Layout.vue'
+import { experimentApi } from '../../api/experiment'
 
-// 筛选选项
-const filterOptions = ref({
-  type: '',
-  difficulty: '',
-  status: '',
-  search: ''
-})
+const router = useRouter()
 
-// 实验数据（模拟数据，实际项目中从API获取）
-const experiments = ref([
-  {
-    id: 1,
-    title: 'SQL注入基础实验',
-    description: '学习Web安全的基本概念以及常见的漏洞类型，包括SQL注入、XSS、远程代码执行等入门知识。',
-    tags: ['Web安全', '基础'],
-    rating: 4.7,
-    passRate: 65,
-    challengeCount: 10,
-    status: 'available',
-    statusText: '可开始',
-    statusType: 'success',
-    buttonText: '开始学习',
-    iconClass: 'el-icon-document-remove'
-  },
-  {
-    id: 2,
-    title: 'XSS跨站脚本攻击实验',
-    description: '深入了解XSS攻击的4种类型：反射型、存储型、DOM型和XSS。',
-    tags: ['Web安全', '基础'],
-    rating: 4.5,
-    passRate: 70,
-    challengeCount: 12,
-    status: 'available',
-    statusText: '可开始',
-    statusType: 'success',
-    buttonText: '开始学习',
-    iconClass: 'el-icon-document-remove'
-  },
-  {
-    id: 3,
-    title: 'CSRF跨站请求伪造实验',
-    description: '了解CSRF攻击的原理和防护方法，包括Token验证、SameSite Cookie等安全措施。',
-    tags: ['Web安全', '基础'],
-    rating: 4.3,
-    passRate: 80,
-    challengeCount: 8,
-    status: 'available',
-    statusText: '可开始',
-    statusType: 'success',
-    buttonText: '开始学习',
-    iconClass: 'el-icon-document-remove'
-  },
-  {
-    id: 4,
-    title: '命令注入漏洞实验',
-    description: '学习命令注入漏洞的原理、危害和注入方法，实现各种命令注入攻击技术。',
-    tags: ['Web安全', '进阶'],
-    rating: 4.6,
-    passRate: 55,
-    challengeCount: 15,
-    status: 'available',
-    statusText: '可开始',
-    statusType: 'success',
-    buttonText: '开始学习',
-    iconClass: 'el-icon-document-remove'
-  },
-  {
-    id: 5,
-    title: '文件上传漏洞实验',
-    description: '学习文件上传漏洞的原理和利用方法，包括绕过文件类型验证、服务端漏洞等技术。',
-    tags: ['Web安全', '进阶'],
-    rating: 4.4,
-    passRate: 60,
-    challengeCount: 14,
-    status: 'available',
-    statusText: '可开始',
-    statusType: 'success',
-    buttonText: '开始学习',
-    iconClass: 'el-icon-document-remove'
-  },
-  {
-    id: 6,
-    title: '目录遍历',
-    description: '学习目录遍历的原理和利用方法，包括绝对路径遍历、相对路径遍历、目录列表遍历等技术。',
-    tags: ['Web安全', '基础'],
-    rating: 4.2,
-    passRate: 85,
-    challengeCount: 6,
-    status: 'available',
-    statusText: '可开始',
-    statusType: 'success',
-    buttonText: '开始学习',
-    iconClass: 'el-icon-document-remove'
-  },
-  {
-    id: 7,
-    title: '组件漏洞挖掘',
-    description: '学习如何挖掘和利用常见Web组件的漏洞，包括框架、库和CMS系统的安全问题。',
-    tags: ['Web安全', '高级'],
-    rating: 4.8,
-    passRate: 45,
-    challengeCount: 20,
-    status: 'locked',
-    statusText: '未解锁',
-    statusType: '',
-    buttonText: '未解锁',
-    iconClass: 'el-icon-document-remove'
-  },
-  {
-    id: 8,
-    title: '业务逻辑漏洞实战',
-    description: '分析和利用各种业务逻辑漏洞，包括权限控制、数据验证、流程缺陷等安全问题。',
-    tags: ['Web安全', '高级'],
-    rating: 4.7,
-    passRate: 40,
-    challengeCount: 25,
-    status: 'locked',
-    statusText: '未解锁',
-    statusType: '',
-    buttonText: '未解锁',
-    iconClass: 'el-icon-document-remove'
-  },
-  {
-    id: 9,
-    title: '内网渗透技术',
-    description: '学习内网渗透的各种技术和方法，包括横向移动、权限提升、持久化等高级安全技能。',
-    tags: ['网络安全', '高级'],
-    rating: 4.9,
-    passRate: 35,
-    challengeCount: 30,
-    status: 'locked',
-    statusText: '未解锁',
-    statusType: '',
-    buttonText: '未解锁',
-    iconClass: 'el-icon-document-remove'
-  }
-])
+const loading = ref(false)
+const keyword = ref('')
+const difficultyFilter = ref('')
+const statusFilter = ref('')
 
-// 计算属性
-const totalExperiments = computed(() => experiments.value.length)
-const completedExperiments = computed(() => experiments.value.filter(exp => exp.status === 'completed').length)
-const availableExperiments = computed(() => experiments.value.filter(exp => exp.status === 'available').length)
-const lockedExperiments = computed(() => experiments.value.filter(exp => exp.status === 'locked').length)
+const experiments = ref([])
+const progressMap = ref({})
 
-// 过滤后的实验列表
-const filteredExperiments = computed(() => {
-  return experiments.value.filter(experiment => {
-    // 类型过滤
-    if (filterOptions.value.type && !experiment.tags.includes(filterOptions.value.type)) {
-      return false
+function normalizeDifficulty(value) {
+  const raw = String(value || '').toLowerCase()
+  if (raw.includes('easy') || raw.includes('基础') || raw.includes('入门')) return 'easy'
+  if (raw.includes('medium') || raw.includes('进阶') || raw.includes('中')) return 'medium'
+  if (raw.includes('hard') || raw.includes('高阶') || raw.includes('困难')) return 'hard'
+  return 'easy'
+}
+
+function difficultyText(key) {
+  if (key === 'hard') return '高阶'
+  if (key === 'medium') return '进阶'
+  return '基础'
+}
+
+function statusText(status) {
+  if (status === 'completed') return '已完成'
+  if (status === 'in_progress') return '进行中'
+  return '未开始'
+}
+
+function formatDate(value) {
+  if (!value) return '暂无记录'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return String(value)
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+function toExcerpt(content) {
+  const text = String(content || '暂无实验描述')
+  return text.length > 86 ? `${text.slice(0, 86)}...` : text
+}
+
+const normalizedExperiments = computed(() => {
+  return (experiments.value || []).map((item) => {
+    const progress = progressMap.value[item.id] || {}
+    const solved = Number(progress.solved || 0) === 1
+    const submitCount = Number(progress.submit_count || 0)
+
+    let status = 'not_started'
+    if (solved) status = 'completed'
+    else if (submitCount > 0) status = 'in_progress'
+
+    let progressPercent = 0
+    if (solved) progressPercent = 100
+    else if (submitCount > 0) progressPercent = Math.min(15 + submitCount * 12, 88)
+
+    const difficultyKey = normalizeDifficulty(item.difficulty)
+
+    return {
+      ...item,
+      difficultyKey,
+      difficultyText: difficultyText(difficultyKey),
+      excerpt: toExcerpt(item.description),
+      submitCount,
+      status,
+      statusText: statusText(status),
+      progressPercent,
+      lastSubmitText: progress.last_submit_time ? `最近提交 ${formatDate(progress.last_submit_time)}` : '暂无提交',
+      score: Number(item.score || 0)
     }
-    
-    // 难度过滤
-    if (filterOptions.value.difficulty && !experiment.tags.includes(filterOptions.value.difficulty)) {
-      return false
-    }
-    
-    // 状态过滤
-    if (filterOptions.value.status) {
-      if (filterOptions.value.status === 'completed' && experiment.status !== 'completed') {
-        return false
-      }
-      if (filterOptions.value.status === 'available' && experiment.status !== 'available') {
-        return false
-      }
-      if (filterOptions.value.status === 'locked' && experiment.status !== 'locked') {
-        return false
-      }
-    }
-    
-    // 搜索过滤
-    if (filterOptions.value.search) {
-      const search = filterOptions.value.search.toLowerCase()
-      return (
-        experiment.title.toLowerCase().includes(search) ||
-        experiment.description.toLowerCase().includes(search)
-      )
-    }
-    
-    return true
   })
 })
 
-// 开始实验
-const startExperiment = (experimentId) => {
-  console.log('开始实验:', experimentId)
-  // 实际项目中使用路由跳转
-  // this.$router.push(`/student/experiment/${experimentId}`)
-}
-
-// 页面加载时获取数据
-onMounted(() => {
-  fetchExperiments()
+const filteredExperiments = computed(() => {
+  const kw = keyword.value.trim().toLowerCase()
+  return normalizedExperiments.value.filter((item) => {
+    const keywordOk = !kw || item.title.toLowerCase().includes(kw) || String(item.description || '').toLowerCase().includes(kw)
+    const difficultyOk = !difficultyFilter.value || item.difficultyKey === difficultyFilter.value
+    const statusOk = !statusFilter.value || item.status === statusFilter.value
+    return keywordOk && difficultyOk && statusOk
+  })
 })
 
-// 获取实验列表
-const fetchExperiments = async () => {
+const totalExperiments = computed(() => normalizedExperiments.value.length)
+const completedExperiments = computed(() => normalizedExperiments.value.filter((item) => item.status === 'completed').length)
+const inProgressExperiments = computed(() => normalizedExperiments.value.filter((item) => item.status === 'in_progress').length)
+const notStartedExperiments = computed(() => normalizedExperiments.value.filter((item) => item.status === 'not_started').length)
+
+function progressColor(item) {
+  if (item.status === 'completed') return '#22c55e'
+  if (item.status === 'in_progress') return '#38bdf8'
+  return '#64748b'
+}
+
+function openExperiment(experimentId) {
+  router.push(`/student/experiment/${experimentId}`)
+}
+
+async function loadData() {
+  loading.value = true
   try {
-    // 实际项目中这里会调用真实的API
-    // const response = await axios.get('/api/experiments')
-    // experiments.value = response.data
+    const [experimentsPayload, progressPayload] = await Promise.all([
+      experimentApi.getExperiments(),
+      experimentApi.getMyProgress()
+    ])
+
+    experiments.value = experimentsPayload?.data || []
+
+    const nextMap = {}
+    for (const row of progressPayload?.data || []) {
+      nextMap[row.experiment_id] = row
+    }
+    progressMap.value = nextMap
   } catch (error) {
-    console.error('获取实验列表失败:', error)
+    ElMessage.error(error?.response?.data?.message || '获取实验列表失败')
+  } finally {
+    loading.value = false
   }
 }
+
+onMounted(loadData)
 </script>
 
 <style scoped>
-.experiment-list-container {
-  max-width: 1200px;
-  margin: 0 auto;
-}
-
-.page-header {
-  padding: 1.5rem 0;
-  margin-bottom: 2rem;
-}
-
-.page-title {
-  font-size: 1.8rem;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-/* 实验统计 */
-.experiment-stats {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 1rem;
-  margin-bottom: 2rem;
-}
-
-.stat-card {
-  background: rgba(15, 23, 42, 0.6);
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
-  padding: 1.5rem;
+.experiments-page {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  gap: 14px;
 }
 
-.stat-card.completed {
-  border-color: #67c23a;
+.hero-card,
+.toolbar-card,
+.exp-card,
+.empty-card {
+  border-radius: 16px;
+  border: 1px solid rgba(59, 130, 246, 0.35);
+  background: linear-gradient(180deg, rgba(5, 16, 44, 0.95), rgba(6, 18, 46, 0.95));
+  box-shadow: 0 14px 32px rgba(2, 8, 24, 0.35);
 }
 
-.stat-card.available {
-  border-color: #409eff;
-}
-
-.stat-card.locked {
-  border-color: #909399;
-}
-
-.stat-number {
-  font-size: 2rem;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.stat-label {
-  font-size: 0.9rem;
-  color: var(--text-secondary);
-  margin-top: 0.5rem;
-}
-
-/* 筛选区域 */
-.filter-section {
+.hero-card {
+  padding: 18px;
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-  margin-bottom: 2rem;
+  gap: 12px;
 }
 
-.filter-controls {
-  display: flex;
-  gap: 1rem;
+.hero-breadcrumb {
+  margin: 0;
+  color: #7fb2ff;
+  font-size: 13px;
 }
 
-.filter-controls .el-select {
-  min-width: 140px;
+.hero-card h1 {
+  margin: 6px 0 8px;
+  color: #dbeafe;
+  font-size: 32px;
 }
 
-.search-box {
-  flex: 1;
-  max-width: 300px;
+.hero-sub {
+  margin: 0;
+  color: #93a9c9;
 }
 
-/* 实验列表 */
-.experiment-grid {
+.hero-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(120px, 1fr));
+  gap: 10px;
+  min-width: 320px;
+}
+
+.hero-stat {
+  border-radius: 12px;
+  border: 1px solid rgba(71, 125, 223, 0.45);
+  background: rgba(8, 23, 56, 0.8);
+  padding: 10px;
+}
+
+.hero-stat strong {
+  display: block;
+  color: #60a5fa;
+  font-size: 28px;
+}
+
+.hero-stat span {
+  color: #9cb2d6;
+  font-size: 12px;
+}
+
+.hero-stat.done strong {
+  color: #22c55e;
+}
+
+.hero-stat.process strong {
+  color: #38bdf8;
+}
+
+.hero-stat.wait strong {
+  color: #f59e0b;
+}
+
+.toolbar-card {
+  padding: 12px;
+  display: grid;
+  grid-template-columns: 1fr 180px 180px;
+  gap: 10px;
+}
+
+.search-input :deep(.el-input__wrapper),
+.tool-select :deep(.el-select__wrapper) {
+  background: rgba(7, 20, 48, 0.85);
+  box-shadow: 0 0 0 1px rgba(70, 126, 221, 0.36) inset;
+}
+
+.search-input :deep(.el-input__inner),
+.tool-select :deep(.el-select__selected-item),
+.tool-select :deep(.el-select__placeholder) {
+  color: #cfe0ff;
+}
+
+.list-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 1.5rem;
+  gap: 12px;
 }
 
-.experiment-card {
-  background: rgba(15, 23, 42, 0.6);
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
-  padding: 1.5rem;
-  transition: all 0.3s ease;
+.exp-card {
+  padding: 14px;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+  cursor: pointer;
 }
 
-.experiment-card:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
-  border-color: var(--primary-color);
+.exp-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(96, 165, 250, 0.7);
 }
 
-.experiment-card.locked {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.experiment-card.locked:hover {
-  transform: none;
-  box-shadow: none;
-  border-color: var(--border-color);
-}
-
-.experiment-header {
+.exp-head {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 1rem;
+  gap: 10px;
+  align-items: center;
 }
 
-.experiment-title {
-  font-size: 1.2rem;
-  font-weight: 600;
-  color: var(--text-primary);
+.exp-head h3 {
   margin: 0;
+  color: #dbeafe;
+  font-size: 19px;
+}
+
+.level-tag {
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.level-tag.easy {
+  color: #67e8f9;
+  background: rgba(8, 145, 178, 0.25);
+  border: 1px solid rgba(8, 145, 178, 0.5);
+}
+
+.level-tag.medium {
+  color: #facc15;
+  background: rgba(202, 138, 4, 0.24);
+  border: 1px solid rgba(202, 138, 4, 0.5);
+}
+
+.level-tag.hard {
+  color: #f87171;
+  background: rgba(185, 28, 28, 0.24);
+  border: 1px solid rgba(185, 28, 28, 0.5);
+}
+
+.exp-desc {
+  margin: 10px 0;
+  color: #b8caea;
+  min-height: 46px;
+  line-height: 1.5;
+}
+
+.exp-meta {
+  color: #88a5cf;
+  font-size: 12px;
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex: 1;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
-.experiment-icon {
-  font-size: 1.3rem;
-  color: var(--primary-color);
+.exp-progress {
+  margin-top: 10px;
 }
 
-.experiment-metrics {
+.progress-text {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1rem;
+  color: #b9d2f7;
+  font-size: 12px;
+  margin-bottom: 6px;
 }
 
-.metric-item {
+.exp-action {
+  margin-top: 12px;
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  justify-content: flex-end;
 }
 
-.metric-label {
-  font-size: 0.8rem;
-  color: var(--text-secondary);
+.empty-card {
+  padding: 32px;
+  text-align: center;
+  color: #8ea6cd;
 }
 
-.metric-value {
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--primary-color);
-}
-
-.experiment-description {
-  font-size: 0.9rem;
-  color: var(--text-secondary);
-  line-height: 1.5;
-  margin-bottom: 1rem;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.experiment-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 1.5rem;
-}
-
-/* 响应式设计 */
-@media (max-width: 768px) {
-  .experiment-stats {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  .filter-section {
+@media (max-width: 980px) {
+  .hero-card {
     flex-direction: column;
-    align-items: stretch;
   }
 
-  .filter-controls {
-    flex-wrap: wrap;
+  .hero-stats {
+    min-width: 0;
   }
 
-  .search-box {
-    max-width: 100%;
-  }
-
-  .experiment-grid {
+  .toolbar-card {
     grid-template-columns: 1fr;
   }
 }

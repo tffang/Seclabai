@@ -1,23 +1,7 @@
 <template>
   <Layout>
     <div class="course-detail-container">
-      <!-- 课程标题和状态 -->
-      <div class="course-header">
-        <div class="header-left">
-          <el-icon class="course-icon">
-            Reading
-          </el-icon>
-          <div class="header-info">
-          <h1 class="course-title">{{ courseData.title }}</h1>
-          <div class="course-status">
-            <el-tag :type="courseData.statusType" size="small">{{ courseData.status }}</el-tag>
-            <el-button link :icon="isFavorite ? 'el-icon-star-on' : 'el-icon-star-off'" size="small" @click="toggleFavorite">
-              {{ isFavorite ? '已收藏' : '收藏课程' }}
-            </el-button>
-          </div>
-        </div>
-        </div>
-      </div>
+
 
       <!-- 上部分：课程简介和视频 -->
       <div class="course-top-section">
@@ -71,39 +55,21 @@
           </div>
           
           <!-- 课程资源 -->
-          <div class="course-resources">
-            <h4 class="resources-title">课程资源</h4>
-            <div class="resource-item" @click="downloadResource('ppt')">
-              <i class="el-icon-document"></i>
-              <span class="resource-name">课程PPT</span>
-              <i class="el-icon-download"></i>
-            </div>
-            <div class="resource-item" @click="downloadResource('manual')">
-              <i class="el-icon-document"></i>
-              <span class="resource-name">实验手册</span>
-              <i class="el-icon-download"></i>
-            </div>
-            <div class="resource-item" @click="downloadResource('reference')">
-              <i class="el-icon-document"></i>
-              <span class="resource-name">参考资料</span>
-              <i class="el-icon-download"></i>
-            </div>
-            <div class="resource-item" @click="downloadResource('video')">
-              <i class="el-icon-video-camera"></i>
-              <span class="resource-name">课程视频</span>
-              <i class="el-icon-download"></i>
-            </div>
+        <div class="course-resources">
+          <h4 class="resources-title">课程资源</h4>
+          <div class="resource-item" @click="downloadResource('ppt')">
+            <i class="el-icon-document"></i>
+            <span class="resource-name">课程PPT</span>
+            <i class="el-icon-download"></i>
           </div>
+          <div class="resource-item" @click="downloadResource('manual')">
+            <i class="el-icon-document"></i>
+            <span class="resource-name">实验手册</span>
+            <i class="el-icon-download"></i>
+          </div>
+        </div>
           
-          <!-- 操作按钮 -->
-          <div class="course-actions">
-            <el-button type="primary" size="large" class="start-button">
-              <i class="el-icon-video-play"></i> 开始学习
-            </el-button>
-            <el-button :icon="isFavorite ? 'el-icon-star-on' : 'el-icon-star-off'" @click="toggleFavorite">
-              {{ isFavorite ? '已收藏' : '收藏' }}
-            </el-button>
-          </div>
+
         </div>
 
         <!-- 课程视频 -->
@@ -131,6 +97,8 @@
           <!-- 视频信息 -->
           <div class="video-info">
             <h3 class="video-title">{{ courseData.title }}</h3>
+            
+            <!-- 视频元数据 -->
             <div class="video-meta">
               <span class="meta-item">
                 <i class="el-icon-time"></i> 3小时
@@ -141,6 +109,14 @@
               <span class="meta-item">
                 <i class="el-icon-user"></i> 网络安全实验室
               </span>
+              <span class="meta-item">
+                <i class="el-icon-star-on"></i> 4.8分
+              </span>
+            </div>
+            
+            <!-- 视频描述 -->
+            <div class="video-description">
+              <p>{{ courseData.description || '本课程将深入讲解网络安全的核心概念和实践技能，包括漏洞扫描、渗透测试、安全防护等内容。通过实际案例分析和动手实验，帮助学生掌握网络安全的关键技术。' }}</p>
             </div>
           </div>
         </div>
@@ -629,58 +605,74 @@ const playVideo = () => {
 /* 上部分：课程简介和视频 */
 .course-top-section {
   display: grid;
-  grid-template-columns: 280px 1fr;
-  gap: 2rem;
-  margin-bottom: 2.5rem;
-  max-width: 1600px;
+  grid-template-columns: 350px 1fr;
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+  max-width: 100%;
   margin-left: auto;
   margin-right: auto;
   width: 100%;
+  padding: 0;
 }
 
 /* 主容器 */
 .course-detail-container {
-  max-width: 100%;
-  margin: 0 auto;
-  padding: 0 1rem;
   width: 100%;
+  margin: 0;
+  padding: 0;
+  max-width: none;
 }
 
 /* 卡片基础样式 */
-.intro-card, .video-card {
-  background: var(--card-bg);
-  border: 1px solid var(--border-color);
-  border-radius: 16px;
+.intro-card {
+  background: #0a1929;
+  border: none;
+  border-radius: 0;
   padding: 2rem;
-  box-shadow: var(--shadow-md);
-  backdrop-filter: blur(10px);
+  box-shadow: none;
+  backdrop-filter: none;
   transition: all var(--transition-normal);
+  height: 100%;
+}
+
+.video-card {
+  background: #0a1929;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  transition: all var(--transition-normal);
+  height: 100%;
 }
 
 .intro-card:hover, .video-card:hover {
-  box-shadow: var(--shadow-lg);
-  transform: translateY(-2px);
+  box-shadow: none;
+  transform: none;
 }
 
 /* 课程状态和标题 */
 .course-status-section {
   margin-bottom: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
 }
 
 .course-status-section .course-status {
-  margin-bottom: 1rem;
+  margin-bottom: 0;
 }
 
 .course-status-section .course-title {
-  font-size: 1.5rem;
+  font-size: 1.8rem;
   font-weight: 700;
   line-height: 1.4;
   margin: 0;
-  color: var(--text-primary);
-  background: var(--primary-gradient);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: #fff;
+  background: none;
+  -webkit-background-clip: none;
+  -webkit-text-fill-color: #fff;
+  background-clip: none;
 }
 
 /* 课程描述 */
@@ -730,31 +722,57 @@ const playVideo = () => {
 
 /* 课程资源 */
 .course-resources {
+  margin-top: 2rem;
   margin-bottom: 2rem;
-  padding-bottom: 2rem;
-  border-bottom: 1px solid rgba(102, 126, 234, 0.15);
+  padding: 2rem;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.7) 0%, rgba(23, 32, 56, 0.7) 100%);
+  border-radius: 16px;
+  border: 1px solid rgba(102, 126, 234, 0.2);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+  backdrop-filter: blur(10px);
+  transition: all var(--transition-normal);
+}
+
+.course-resources:hover {
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.15);
+  transform: translateY(-2px);
 }
 
 .resources-title {
-  font-size: 1.1rem;
-  font-weight: 600;
-  margin-bottom: 1.25rem;
+  font-size: 1.3rem;
+  font-weight: 700;
+  margin-bottom: 1.5rem;
   color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.resources-title::before {
+  content: '';
+  width: 4px;
+  height: 24px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border-radius: 2px;
 }
 
 .resource-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1rem 1.25rem;
-  background: rgba(15, 23, 42, 0.5);
-  border-radius: 12px;
-  margin-bottom: 0.8rem;
+  padding: 1.5rem 1.75rem;
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+  border-radius: 14px;
+  margin-bottom: 1rem;
   cursor: pointer;
-  transition: all var(--transition-fast);
-  border: 1px solid rgba(102, 126, 234, 0.1);
+  transition: all var(--transition-normal);
+  border: 1px solid rgba(102, 126, 234, 0.2);
   position: relative;
   overflow: hidden;
+}
+
+.resource-item:last-child {
+  margin-bottom: 0;
 }
 
 .resource-item::before {
@@ -764,14 +782,15 @@ const playVideo = () => {
   top: 0;
   width: 100%;
   height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(102, 126, 234, 0.1), transparent);
+  background: linear-gradient(90deg, transparent, rgba(102, 126, 234, 0.2), transparent);
   transition: left var(--transition-normal);
 }
 
 .resource-item:hover {
-  background: rgba(15, 23, 42, 0.7);
-  border-color: rgba(102, 126, 234, 0.3);
-  transform: translateX(5px);
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.2) 0%, rgba(118, 75, 162, 0.2) 100%);
+  border-color: rgba(102, 126, 234, 0.4);
+  transform: translateX(8px);
+  box-shadow: 0 6px 20px rgba(102, 126, 234, 0.15);
 }
 
 .resource-item:hover::before {
@@ -780,84 +799,62 @@ const playVideo = () => {
 
 .resource-item i:first-child {
   color: #667eea;
-  margin-right: 1rem;
-  font-size: 1.1rem;
+  margin-right: 1.25rem;
+  font-size: 1.5rem;
   z-index: 1;
+  width: 2rem;
+  text-align: center;
 }
 
 .resource-name {
   flex: 1;
   color: var(--text-primary);
-  font-size: 0.95rem;
-  font-weight: 500;
+  font-size: 1.1rem;
+  font-weight: 600;
   z-index: 1;
+  letter-spacing: 0.5px;
 }
 
 .resource-item i:last-child {
   color: var(--text-secondary);
-  font-size: 1rem;
+  font-size: 1.2rem;
   transition: all var(--transition-fast);
   z-index: 1;
+  padding: 0.6rem;
+  background: rgba(102, 126, 234, 0.1);
+  border-radius: 8px;
 }
 
 .resource-item:hover i:last-child {
   color: #667eea;
-  transform: scale(1.1);
+  transform: scale(1.15);
+  background: rgba(102, 126, 234, 0.2);
 }
 
-/* 课程操作按钮 */
-.course-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
 
-.start-button {
-  width: 100%;
-  font-weight: 600;
-  height: 48px;
-  font-size: 1.1rem;
-  background: var(--primary-gradient);
-  border: none;
-  border-radius: 12px;
-  transition: all var(--transition-fast);
-  box-shadow: var(--shadow-sm);
-}
-
-.start-button:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
-}
-
-.course-actions .el-button {
-  width: 100%;
-  height: 42px;
-  border-radius: 12px;
-  transition: all var(--transition-fast);
-}
-
-.course-actions .el-button:hover {
-  transform: translateY(-2px);
-}
 
 /* 视频播放器 */
 .video-card {
   display: flex;
   flex-direction: column;
+  height: 100%;
+  background: #0a1929;
 }
 
 .video-player {
-  margin-bottom: 2rem;
+  margin-bottom: 1rem;
   position: relative;
-  border-radius: 12px;
+  border-radius: 16px;
   overflow: hidden;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-md);
+  flex: 1;
+  min-height: 500px;
 }
 
 .video-placeholder {
-  background: rgba(15, 23, 42, 0.9);
-  border-radius: 12px;
-  height: 480px;
+  background: #0a1929;
+  border-radius: 16px;
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -867,9 +864,9 @@ const playVideo = () => {
 
 .video-element {
   width: 100%;
-  height: 480px;
-  border-radius: 12px;
-  background: #000;
+  height: 100%;
+  border-radius: 16px;
+  background: transparent;
   object-fit: cover;
   transition: all var(--transition-normal);
 }
@@ -958,6 +955,11 @@ const playVideo = () => {
   color: var(--text-secondary);
   line-height: 1.7;
   font-size: 1rem;
+  margin-bottom: 2rem;
+  padding: 1.5rem;
+  background: rgba(102, 126, 234, 0.05);
+  border-radius: 12px;
+  border-left: 4px solid #667eea;
 }
 
 /* 下部分：课程目录和学习进度 */
@@ -980,7 +982,7 @@ const playVideo = () => {
   width: 100%;
   height: auto;
   aspect-ratio: 16/9;
-  border-radius: 12px;
+  border-radius: 16px;
   background: #000;
   object-fit: cover;
   transition: all var(--transition-normal);
@@ -988,7 +990,7 @@ const playVideo = () => {
 
 .video-placeholder {
   background: rgba(15, 23, 42, 0.9);
-  border-radius: 12px;
+  border-radius: 16px;
   aspect-ratio: 16/9;
   display: flex;
   align-items: center;

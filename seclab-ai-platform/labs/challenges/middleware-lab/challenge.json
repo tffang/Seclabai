@@ -1,0 +1,43 @@
+{
+  "version": "1.0",
+  "labKey": "web-middleware-001",
+  "slug": "middleware-lab",
+  "status": "active",
+  "title": "中间件漏洞",
+  "category": "web",
+  "vulnerabilityType": "middleware",
+  "difficulty": "hard",
+  "score": 150,
+  "description": "学习常见中间件配置暴露与默认路径问题，建立最小暴露面防护策略。",
+  "entry": {
+    "type": "web",
+    "service": "web",
+    "urlPath": "/index.php",
+    "hostPort": 8105,
+    "containerPort": 80
+  },
+  "runtime": {
+    "type": "docker-compose",
+    "composeFile": "docker-compose.yml",
+    "workingDir": ".",
+    "maxConcurrentPerUser": 1,
+    "cooldownSeconds": 120,
+    "autoStopMinutes": 60
+  },
+  "flags": [
+    {
+      "value": "flag{middleware_master_2026}",
+      "caseSensitive": true
+    }
+  ],
+  "hints": [
+    "从默认管理端点开始探测",
+    "关注版本信息与公开组件清单",
+    "验证未授权访问路径"
+  ],
+  "tags": [
+    "web",
+    "middleware",
+    "ctf"
+  ]
+}

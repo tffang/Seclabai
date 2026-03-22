@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SQL注入挑战 | CTF平台</title>
+    <link rel="stylesheet" href="night-theme.css">
+    <style>
+        body {
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background-color: #f5f7fa;
+            color: #333;
+            line-height: 1.6;
+            margin: 0;
+            padding: 0;
+        }
+        
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .challenge-header {
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .challenge-header h1 {
+            margin-top: 0;
+            font-size: 24px;
+            color: #333;
+            border-bottom: none;
+        }
+        
+        .challenge-meta {
+            margin-bottom: 15px;
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .challenge-meta-item {
+            margin-bottom: 10px;
+        }
+        
+        .challenge-meta-label {
+            font-weight: bold;
+            display: inline-block;
+            width: 80px;
+        }
+        
+        .challenge-url {
+            background-color: #f0f2f5;
+            padding: 10px 15px;
+            border-radius: 4px;
+            margin: 15px 0;
+            font-family: monospace;
+            position: relative;
+        }
+        
+        .challenge-url .url-text {
+            cursor: pointer;
+            color: #1677ff;
+            text-decoration: none;
+        }
+        
+        .challenge-url .url-text:hover {
+            text-decoration: underline;
+        }
+        
+        .countdown {
+            margin-top: 10px;
+            font-size: 14px;
+            color: #666;
+        }
+        
+        .action-buttons {
+            margin-top: 15px;
+        }
+        
+        .action-button {
+            background-color: #f0f2f5;
+            border: none;
+            color: #666;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-right: 10px;
+            transition: background-color 0.2s;
+        }
+        
+        .action-button:hover {
+            background-color: #e4e6eb;
+        }
+        
+        .action-button.danger {
+            color: #ff4d4f;
+        }
+        
+        .action-button.danger:hover {
+            background-color: #fff1f0;
+        }
+        
+        .action-button i {
+            margin-right: 6px;
+        }
+        
+        .challenge-content {
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .challenge-desc {
+            margin-bottom: 20px;
+        }
+        
+        .challenge-desc p {
+            margin-top: 0;
+        }
+        
+        .flag-submit {
+            margin-top: 20px;
+        }
+        
+        .flag-input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #d9d9d9;
+            border-radius: 4px;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+        
+        .submit-btn {
+            background-color: #1677ff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            margin-top: 10px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        
+        .submit-btn:hover {
+            background-color: #4096ff;
+        }
+        
+        .hints {
+            background-color: #f0f2f5;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+        }
+        
+        .hints h3 {
+            margin-top: 0;
+            font-size: 16px;
+        }
+        
+        .hints ul {
+            margin-bottom: 0;
+            padding-left: 20px;
+        }
+        
+        .timer-icon {
+            display: inline-block;
+            margin-right: 5px;
+        }
+        
+        /* 图标样式 */
+        .icon {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            vertical-align: middle;
+            margin-right: 5px;
+        }
+        
+        /* 弹窗样式 */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .modal-content {
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            width: 400px;
+            max-width: 90%;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .modal-header h3 {
+            margin: 0;
+        }
+        
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 20px;
+            cursor: pointer;
+            color: #999;
+        }
+        
+        .modal-footer {
+            margin-top: 20px;
+            text-align: right;
+        }
+        
+        .modal-btn {
+            padding: 6px 16px;
+            border-radius: 4px;
+            border: none;
+            cursor: pointer;
+            margin-left: 10px;
+        }
+        
+        .modal-btn-cancel {
+            background-color: #f0f0f0;
+            color: #666;
+        }
+        
+        .modal-btn-confirm {
+            background-color: #ff4d4f;
+            color: white;
+        }
+        
+        .modal-btn-confirm:hover {
+            background-color: #ff7875;
+        }
+        
+        .loading-text {
+            display: inline-block;
+            margin-left: 10px;
+        }
+        
+        /* 通知样式 */
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            border-radius: 4px;
+            background-color: white;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+            z-index: 1010;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            max-width: 350px;
+            opacity: 0;
+            transform: translateY(-20px);
+            transition: opacity 0.3s, transform 0.3s;
+        }
+        
+        .notification.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        
+        .notification.success {
+            background-color: #f6ffed;
+            border: 1px solid #b7eb8f;
+        }
+        
+        .notification.info {
+            background-color: #e6f7ff;
+            border: 1px solid #91d5ff;
+        }
+        
+        .notification.warning {
+            background-color: #fffbe6;
+            border: 1px solid #ffe58f;
+        }
+        
+        .notification.error {
+            background-color: #fff2f0;
+            border: 1px solid #ffccc7;
+        }
+        
+        .notification-content {
+            flex: 1;
+            margin-right: 15px;
+        }
+        
+        .notification-close {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 16px;
+            color: #999;
+            padding: 0;
+        }
+        
+        .notification-icon {
+            margin-right: 10px;
+            font-size: 16px;
+        }
+        
+        .success .notification-icon {
+            color: #52c41a;
+        }
+        
+        .info .notification-icon {
+            color: #1677ff;
+        }
+        
+        .warning .notification-icon {
+            color: #faad14;
+        }
+        
+        .error .notification-icon {
+            color: #ff4d4f;
+        }
+        
+        .flag-copy-btn {
+            background: none;
+            border: none;
+            color: #1677ff;
+            cursor: pointer;
+            padding: 0;
+            font-size: 14px;
+            text-decoration: underline;
+            margin-left: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="challenge-header">
+            <h1>SQL注入挑战</h1>
+            
+            <div class="challenge-meta">
+                <div class="challenge-meta-item">
+                    <span class="challenge-meta-label">题目来源:</span>
+                    <span>Saclab安全实验室</span>
+                </div>
+                
+                <div class="challenge-meta-item">
+                    <span class="challenge-meta-label">题目描述:</span>
+                    <span>如何通过SQL注入获取管理员信息？</span>
+                </div>
+                
+                <div class="challenge-meta-item">
+                    <span class="challenge-meta-label">题目场景:</span>
+                </div>
+            </div>
+            
+            <div class="challenge-url">
+                <a href="index.php" class="url-text" id="challenge-link">http://localhost:8091/index.php</a>
+            </div>
+            
+            <div class="countdown">
+                <span class="timer-icon">⏱</span>
+                <span>倒计时:</span>
+                <span id="countdown-timer">1小时30分00秒</span>
+            </div>
+            
+            <div class="action-buttons">
+                <button class="action-button" id="extend-time-btn">
+                    <span class="icon">🔄</span>延时
+                </button>
+                <button class="action-button danger" id="destroy-btn">
+                    <span class="icon">🗑️</span>删除场景
+                </button>
+            </div>
+        </div>
+        
+        <div class="challenge-content">
+            <div class="challenge-desc">
+                <h2>挑战说明</h2>
+                <p>这是一个SQL注入挑战，目标是利用SQL注入漏洞获取管理员账户信息，找到隐藏的flag。</p>
+                <p>该网站存在SQL注入漏洞，你需要利用这个漏洞执行以下任务：</p>
+                <ol>
+                    <li>获取所有用户信息</li>
+                    <li>找出数据库中的表结构</li>
+                    <li>获取管理员账户信息</li>
+                    <li>找到隐藏的flag</li>
+                </ol>
+                
+                <div class="hints">
+                    <h3>提示</h3>
+                    <ul>
+                        <li>尝试使用 <code>' OR '1'='1</code> 绕过验证</li>
+                        <li>使用UNION查询可以获取更多信息</li>
+                        <li>information_schema表包含数据库结构信息</li>
+                        <li>尝试查找username包含"admin"的用户</li>
+                    </ul>
+                </div>
+            </div>
+            
+            <div class="flag-submit">
+                <h3>提交flag</h3>
+                <input type="text" class="flag-input" placeholder="flag{...}" id="flag-input">
+                <button class="submit-btn" id="submit-flag-btn">提交</button>
+                <div id="flag-result" style="margin-top: 15px;"></div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 删除场景确认弹窗 -->
+    <div class="modal" id="destroy-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>确认删除场景</h3>
+                <button class="modal-close" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>确定要删除当前场景吗？此操作将停止并删除相关容器，无法撤销。</p>
+            </div>
+            <div class="modal-footer">
+                <button class="modal-btn modal-btn-cancel" onclick="closeModal()">取消</button>
+                <button class="modal-btn modal-btn-confirm" id="confirm-destroy-btn">确认删除</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 通知系统 -->
+    <div id="notification-container"></div>
+    
+    <script>
+        // 通知系统
+        function showNotification(message, type = 'info', duration = 5000) {
+            const container = document.getElementById('notification-container');
+            const notification = document.createElement('div');
+            
+            // 设置通知类型和内容
+            notification.className = `notification ${type}`;
+            
+            // 根据类型选择图标
+            let icon = '💬';
+            if (type === 'success') icon = '✅';
+            else if (type === 'error') icon = '❌';
+            else if (type === 'warning') icon = '⚠️';
+            else if (type === 'info') icon = 'ℹ️';
+            
+            // 创建通知内容
+            notification.innerHTML = `
+                <span class="notification-icon">${icon}</span>
+                <div class="notification-content">${message}</div>
+                <button class="notification-close">&times;</button>
+            `;
+            
+            // 添加到容器
+            container.appendChild(notification);
+            
+            // 添加关闭按钮事件
+            notification.querySelector('.notification-close').addEventListener('click', () => {
+                notification.classList.remove('show');
+                setTimeout(() => {
+                    container.removeChild(notification);
+                }, 300);
+            });
+            
+            // 显示通知
+            setTimeout(() => {
+                notification.classList.add('show');
+            }, 10);
+            
+            // 自动关闭
+            if (duration) {
+                setTimeout(() => {
+                    if (notification.parentNode === container) {
+                        notification.classList.remove('show');
+                        setTimeout(() => {
+                            if (notification.parentNode === container) {
+                                container.removeChild(notification);
+                            }
+                        }, 300);
+                    }
+                }, duration);
+            }
+            
+            return notification;
+        }
+        
+        // 复制文本到剪贴板
+        function copyToClipboard(text) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            
+            // 显示复制成功通知
+            showNotification('Flag已成功复制到剪贴板', 'success', 3000);
+        }
+        
+        // 倒计时功能
+        function updateCountdown() {
+            const countdownEl = document.getElementById('countdown-timer');
+            let [hours, minutes, seconds] = countdownEl.textContent.match(/(\d+)小时(\d+)分(\d+)秒/).slice(1).map(Number);
+            
+            if (seconds > 0) {
+                seconds--;
+            } else {
+                if (minutes > 0) {
+                    minutes--;
+                    seconds = 59;
+                } else {
+                    if (hours > 0) {
+                        hours--;
+                        minutes = 59;
+                        seconds = 59;
+                    }
+                }
+            }
+            
+            if (hours === 0 && minutes === 0 && seconds === 0) {
+                countdownEl.textContent = "挑战结束";
+                clearInterval(countdownInterval);
+            } else {
+                countdownEl.textContent = `${hours}小时${minutes}分${seconds}秒`;
+            }
+        }
+        
+        const countdownInterval = setInterval(updateCountdown, 1000);
+        
+        // 延时功能
+        document.getElementById('extend-time-btn').addEventListener('click', function() {
+            const countdownEl = document.getElementById('countdown-timer');
+            if (!countdownEl.textContent.includes('挑战结束')) {
+                let [hours, minutes, seconds] = countdownEl.textContent.match(/(\d+)小时(\d+)分(\d+)秒/).slice(1).map(Number);
+                hours += 1; // 增加1小时
+                countdownEl.textContent = `${hours}小时${minutes}分${seconds}秒`;
+                showNotification('已延长挑战时间1小时', 'success');
+            }
+        });
+        
+        // 删除场景功能
+        document.getElementById('destroy-btn').addEventListener('click', function() {
+            document.getElementById('destroy-modal').style.display = 'flex';
+        });
+        
+        document.getElementById('confirm-destroy-btn').addEventListener('click', function() {
+            // 这里可以添加实际删除容器的代码
+            // 模拟删除过程
+            this.disabled = true;
+            this.innerHTML = '<span class="loading-text">删除中...</span>';
+            
+            setTimeout(() => {
+                closeModal();
+                showNotification('场景已成功删除', 'success');
+                // 重定向到首页或其他页面
+                setTimeout(() => {
+                    window.location.href = 'about:blank';
+                }, 2000);
+            }, 2000);
+        });
+        
+        function closeModal() {
+            document.getElementById('destroy-modal').style.display = 'none';
+        }
+        
+        // 检查flag提交
+        document.getElementById('submit-flag-btn').addEventListener('click', function() {
+            const flagInput = document.getElementById('flag-input').value.trim();
+            const correctFlag = 'flag{sql_injection_master_2024}';
+            const resultElement = document.getElementById('flag-result');
+            
+            // 显示加载状态
+            this.disabled = true;
+            this.innerHTML = '<span class="loading-text">验证中...</span>';
+            resultElement.innerHTML = '';
+            
+            // 模拟验证过程
+            setTimeout(() => {
+                if (flagInput === correctFlag) {
+                    // 成功后显示成功通知，并添加复制按钮
+                    const successNotification = showNotification(`
+                        <strong>恭喜！Flag正确！</strong><br>
+                        您已成功完成SQL注入挑战，得分：<strong>100</strong><br>
+                        <button class="flag-copy-btn" onclick="copyToClipboard('${correctFlag}')">复制Flag</button>
+                    `, 'success', 0);
+                    
+                    // 显示成功信息在页面中
+                    resultElement.innerHTML = '<div style="background-color: #f6ffed; border: 1px solid #b7eb8f; border-radius: 4px; padding: 15px; margin-top: 20px;">' +
+                        '<h3 style="color: #52c41a; margin-top: 0;">🏆 挑战成功！</h3>' +
+                        '<p>你已成功完成SQL注入挑战，成功获取了flag。</p>' +
+                        '<div style="background-color: #f0f2f5; padding: 10px; border-radius: 4px; font-family: monospace;">' + correctFlag + '</div>' +
+                        '<div style="margin-top: 15px;">得分：<strong>100</strong></div>' +
+                        '</div>';
+                } else {
+                    // 恢复按钮状态
+                    this.disabled = false;
+                    this.innerHTML = '提交';
+                    
+                    // 显示错误消息
+                    resultElement.innerHTML = '<div style="background-color: #fff2f0; border: 1px solid #ffccc7; border-radius: 4px; padding: 10px;">' +
+                        '<span style="color: #ff4d4f;">✗</span> Flag不正确，请继续尝试！' +
+                        '</div>';
+                    
+                    // 显示错误通知
+                    showNotification('Flag不正确，请继续尝试！', 'error');
+                }
+            }, 1000);
+        });
+        
+        // 点击链接打开新窗口
+        document.getElementById('challenge-link').addEventListener('click', function(e) {
+            e.preventDefault();
+            window.open(this.href, '_blank');
+        });
+    </script>
+</body>
+</html> 

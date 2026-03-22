@@ -1,11 +1,25 @@
-// MySQL数据库配置
+const fs = require('fs');
+const path = require('path');
+
+if (typeof process.loadEnvFile === 'function') {
+  const envPath = path.join(__dirname, '.env');
+  if (fs.existsSync(envPath)) {
+    process.loadEnvFile(envPath);
+  }
+}
+
+function toInt(value, fallback) {
+  const parsed = Number.parseInt(value, 10);
+  return Number.isNaN(parsed) ? fallback : parsed;
+}
+
 module.exports = {
-  host: 'localhost', // 数据库地址
-  user: 'root', // 数据库用户名
-  password: '1128', // 数据库密码
-  database: 'seclab_ai', // 数据库名（根据init.sql文件修改）
-  port: 3306, // 数据库端口
-  charset: 'utf8mb4', // 字符集
-  connectionLimit: 10, // 连接池最大连接数
-  queueLimit: 0 // 连接池排队限制，0表示不限制
+  host: process.env.DB_HOST || '127.0.0.1',
+  user: process.env.DB_USER || 'root',
+  password: process.env.DB_PASSWORD || '1128',
+  database: process.env.DB_NAME || 'seclab_ai',
+  port: toInt(process.env.DB_PORT, 3306),
+  charset: process.env.DB_CHARSET || 'utf8mb4',
+  connectionLimit: toInt(process.env.DB_CONNECTION_LIMIT, 10),
+  queueLimit: toInt(process.env.DB_QUEUE_LIMIT, 0)
 };

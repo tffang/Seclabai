@@ -1,0 +1,47 @@
+{
+  "version": "1.0",
+  "labKey": "web-csrf-001",
+  "slug": "csrf-lab",
+  "status": "active",
+  "title": "CSRF 漏洞",
+  "category": "web",
+  "vulnerabilityType": "csrf",
+  "difficulty": "easy",
+  "score": 100,
+  "description": "通过转账业务场景学习 CSRF 攻击构造、Token 绕过与批量攻击思路。",
+  "entry": {
+    "type": "web",
+    "service": "web",
+    "urlPath": "/index.php",
+    "hostPort": 8093,
+    "containerPort": 80
+  },
+  "runtime": {
+    "type": "docker-compose",
+    "composeFile": "docker-compose.yml",
+    "workingDir": ".",
+    "maxConcurrentPerUser": 1,
+    "cooldownSeconds": 120,
+    "autoStopMinutes": 60
+  },
+  "database": {
+    "initSql": "init.sql"
+  },
+  "flags": [
+    {
+      "value": "flag{csrf_master_2024}",
+      "caseSensitive": true
+    }
+  ],
+  "hints": [
+    "先使用测试账号登录并确认转账流程",
+    "构造自动提交表单完成跨站转账",
+    "结合 token 与批量用户场景验证攻击影响"
+  ],
+  "tags": [
+    "web",
+    "csrf",
+    "session",
+    "ctf"
+  ]
+}
