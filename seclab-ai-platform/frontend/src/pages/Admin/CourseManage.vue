@@ -1,375 +1,385 @@
 <template>
-  <Layout>
-    <div class="course-manage-container">
-      <!-- 页面标题 -->
-      <div class="page-header">
+  <div class="course-manage-container" v-loading="loading">
+    <div class="page-header">
+      <div>
         <h1 class="page-title">课程管理</h1>
-        <p class="page-subtitle">管理平台上的所有网络安全课程</p>
+        <p class="page-subtitle">课程信息、PPT 和实验手册都直接走真实后端接口，不再是占位字段。</p>
       </div>
-
-      <!-- 操作区域 -->
-      <div class="operation-area">
-        <div class="search-filter">
-          <el-input
-            v-model="searchKeyword"
-            placeholder="搜索课程名称或描述"
-            prefix-icon="el-icon-search"
-            size="default"
-            style="width: 300px; margin-right: 15px;"
-            @keyup.enter="handleSearch"
-          ></el-input>
-          <el-select
-            v-model="filterStatus"
-            placeholder="筛选状态"
-            size="default"
-            style="width: 150px; margin-right: 15px;"
-            @change="handleFilter"
-          >
-            <el-option label="全部" value=""></el-option>
-            <el-option label="已发布" value="published"></el-option>
-            <el-option label="草稿" value="draft"></el-option>
-            <el-option label="已下架" value="unpublished"></el-option>
-          </el-select>
-          <el-button type="primary" @click="handleSearch">
-            <i class="el-icon-search"></i> 搜索
-          </el-button>
-          <el-button @click="resetSearch">
-            <i class="el-icon-refresh"></i> 重置
-          </el-button>
-        </div>
-        <div class="action-buttons">
-          <el-button type="success" @click="handleAddCourse">
-            <i class="el-icon-plus"></i> 添加课程
-          </el-button>
-        </div>
-      </div>
-
-      <!-- 课程列表 -->
-      <div class="course-list">
-        <el-table
-          :data="courses"
-          stripe
-          border
-          style="width: 100%"
-          :default-sort="{ prop: 'createTime', order: 'descending' }"
-        >
-          <el-table-column prop="id" label="课程ID" width="80" align="center"></el-table-column>
-          <el-table-column prop="name" label="课程名称" min-width="180"></el-table-column>
-          <el-table-column prop="description" label="课程描述" min-width="200"></el-table-column>
-          <el-table-column prop="teacherName" label="授课教师" width="120" align="center"></el-table-column>
-          <el-table-column prop="classId" label="所属班级" width="120" align="center">
-            <template #default="scope">
-              {{ getClassName(scope.row.classId) }}
-            </template>
-          </el-table-column>
-          <el-table-column prop="level" label="难度等级" width="100" align="center">
-            <template #default="scope">
-              <el-tag :type="getLevelColor(scope.row.level)">
-                {{ scope.row.level }}
-              </el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column prop="status" label="课程状态" width="100" align="center">
-            <template #default="scope">
-              <el-tag :type="getStatusColor(scope.row.status)">
-                {{ getStatusText(scope.row.status) }}
-              </el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column prop="studentCount" label="学生数量" width="100" align="center"></el-table-column>
-          <el-table-column prop="createTime" label="创建时间" width="160" align="center"></el-table-column>
-          <el-table-column label="操作" width="180" align="center" fixed="right">
-            <template #default="scope">
-              <el-button type="primary" size="small" @click="handleViewCourse(scope.row)">
-                <i class="el-icon-view"></i> 查看
-              </el-button>
-              <el-button type="warning" size="small" @click="handleEditCourse(scope.row)">
-                <i class="el-icon-edit"></i> 编辑
-              </el-button>
-              <el-button type="danger" size="small" @click="handleDeleteCourse(scope.row)">
-                <i class="el-icon-delete"></i> 删除
-              </el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-      </div>
-
-      <!-- 分页 -->
-      <div class="pagination">
-        <el-pagination
-          @size-change="handleSizeChange"
-          @current-change="handleCurrentChange"
-          :current-page="currentPage"
-          :page-sizes="[10, 20, 50, 100]"
-          :page-size="pageSize"
-          layout="total, sizes, prev, pager, next, jumper"
-          :total="totalCourses"
-        ></el-pagination>
-      </div>
-
-      <!-- 添加/编辑课程对话框 -->
-      <el-dialog
-        :title="dialogTitle"
-        :visible.sync="dialogVisible"
-        width="60%"
-        :close-on-click-modal="false"
-      >
-        <el-form :model="courseForm" :rules="courseRules" ref="courseFormRef" label-width="120px">
-          <el-form-item label="课程名称" prop="name">
-            <el-input v-model="courseForm.name" placeholder="请输入课程名称" maxlength="100" show-word-limit></el-input>
-          </el-form-item>
-          <el-form-item label="课程描述" prop="description">
-            <el-input
-              v-model="courseForm.description"
-              placeholder="请输入课程描述"
-              type="textarea"
-              rows="3"
-              maxlength="500"
-              show-word-limit
-            ></el-input>
-          </el-form-item>
-          <el-form-item label="授课教师" prop="teacherName">
-            <el-input v-model="courseForm.teacherName" placeholder="请输入授课教师姓名"></el-input>
-          </el-form-item>
-          <el-form-item label="所属班级" prop="classId">
-            <el-select v-model="courseForm.classId" placeholder="请选择所属班级">
-              <el-option
-                v-for="classItem in classes"
-                :key="classItem.id"
-                :label="classItem.name"
-                :value="classItem.id"
-              ></el-option>
-            </el-select>
-          </el-form-item>
-          <el-form-item label="难度等级" prop="level">
-            <el-select v-model="courseForm.level" placeholder="请选择课程难度">
-              <el-option label="初级" value="初级"></el-option>
-              <el-option label="中级" value="中级"></el-option>
-              <el-option label="高级" value="高级"></el-option>
-            </el-select>
-          </el-form-item>
-          <el-form-item label="课程状态" prop="status">
-            <el-radio-group v-model="courseForm.status">
-              <el-radio label="published">已发布</el-radio>
-              <el-radio label="draft">草稿</el-radio>
-              <el-radio label="unpublished">已下架</el-radio>
-            </el-radio-group>
-          </el-form-item>
-        </el-form>
-        <span slot="footer" class="dialog-footer">
-          <el-button @click="dialogVisible = false">取消</el-button>
-          <el-button type="primary" @click="handleSubmit">确定</el-button>
-        </span>
-      </el-dialog>
+      <el-button type="primary" @click="handleAddCourse">新增课程</el-button>
     </div>
-  </Layout>
+
+    <div class="operation-area">
+      <div class="search-filter">
+        <el-input
+          v-model="searchKeyword"
+          placeholder="搜索课程名称或描述"
+          clearable
+          @keyup.enter="handleSearch"
+        />
+        <el-select
+          v-model="filterStatus"
+          clearable
+          placeholder="按状态筛选"
+          @change="handleSearch"
+        >
+          <el-option label="全部状态" value="" />
+          <el-option label="已发布" value="published" />
+          <el-option label="草稿" value="draft" />
+          <el-option label="已下架" value="unpublished" />
+        </el-select>
+        <el-button type="primary" @click="handleSearch">搜索</el-button>
+        <el-button @click="resetSearch">重置</el-button>
+      </div>
+    </div>
+
+    <div class="course-list">
+      <el-table :data="courses" stripe border style="width: 100%">
+        <el-table-column prop="id" label="ID" width="80" align="center" />
+        <el-table-column prop="title" label="课程名称" min-width="180" />
+        <el-table-column label="课程描述" min-width="240">
+          <template #default="{ row }">
+            <span>{{ row.description || '-' }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="授课教师" width="140" align="center">
+          <template #default="{ row }">
+            <span>{{ row.teacher_name || '-' }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="110" align="center">
+          <template #default="{ row }">
+            <el-tag :type="getStatusTagType(row.status)">
+              {{ getStatusLabel(row.status) }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="课程资料" width="280" align="center">
+          <template #default="{ row }">
+            <div class="resource-tags">
+              <el-tag size="small" :type="row.ppt_url ? 'success' : 'info'">PPT</el-tag>
+              <el-tag size="small" :type="row.manual_url ? 'success' : 'info'">实验手册</el-tag>
+            </div>
+            <div class="resource-actions">
+              <el-button
+                v-if="row.ppt_url"
+                type="primary"
+                link
+                @click="downloadResource(row, 'ppt')"
+              >
+                下载 PPT
+              </el-button>
+              <el-button
+                v-if="row.manual_url"
+                type="primary"
+                link
+                @click="downloadResource(row, 'manual')"
+              >
+                下载手册
+              </el-button>
+              <span v-if="!row.ppt_url && !row.manual_url" class="resource-empty">未上传</span>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column label="创建时间" width="180" align="center">
+          <template #default="{ row }">
+            {{ formatDateTime(row.create_time) }}
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="160" align="center" fixed="right">
+          <template #default="{ row }">
+            <el-button type="primary" link @click="handleEditCourse(row)">编辑</el-button>
+            <el-button type="danger" link @click="handleDeleteCourse(row)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+    </div>
+
+    <div class="pagination">
+      <el-pagination
+        :current-page="currentPage"
+        :page-size="pageSize"
+        :page-sizes="[10, 20, 50, 100]"
+        layout="total, sizes, prev, pager, next, jumper"
+        :total="totalCourses"
+        @size-change="handleSizeChange"
+        @current-change="handleCurrentChange"
+      />
+    </div>
+
+    <el-dialog
+      v-model="dialogVisible"
+      :title="isEditMode ? '编辑课程' : '新增课程'"
+      width="720px"
+      destroy-on-close
+    >
+      <el-form ref="courseFormRef" :model="courseForm" :rules="courseRules" label-width="92px">
+        <el-form-item label="课程名称" prop="title">
+          <el-input v-model="courseForm.title" maxlength="100" show-word-limit />
+        </el-form-item>
+        <el-form-item label="课程描述">
+          <el-input
+            v-model="courseForm.description"
+            type="textarea"
+            :rows="4"
+            maxlength="1000"
+            show-word-limit
+          />
+        </el-form-item>
+        <el-form-item label="课程状态" prop="status">
+          <el-radio-group v-model="courseForm.status">
+            <el-radio label="published">已发布</el-radio>
+            <el-radio label="draft">草稿</el-radio>
+            <el-radio label="unpublished">已下架</el-radio>
+          </el-radio-group>
+        </el-form-item>
+
+        <el-form-item label="课程 PPT">
+          <div class="upload-card">
+            <div class="upload-info">
+              <div class="upload-title">上传真实 PPT 文件</div>
+              <div class="upload-meta">
+                <span v-if="courseForm.pptUrl">当前已上传：{{ getFileNameFromUrl(courseForm.pptUrl) }}</span>
+                <span v-else>当前未上传 PPT</span>
+              </div>
+              <div v-if="pptFileName" class="selected-file">待上传：{{ pptFileName }}</div>
+            </div>
+            <div class="upload-actions">
+              <el-upload
+                :auto-upload="false"
+                :show-file-list="false"
+                accept=".ppt,.pptx"
+                :on-change="handlePptChange"
+              >
+                <el-button type="primary" plain>选择 PPT</el-button>
+              </el-upload>
+              <el-button v-if="pptFileName" @click="clearPptFile">清空选择</el-button>
+              <el-button v-if="courseForm.pptUrl" link type="primary" @click="openResource(courseForm.pptUrl)">
+                查看当前文件
+              </el-button>
+            </div>
+          </div>
+        </el-form-item>
+
+        <el-form-item label="实验手册">
+          <div class="upload-card">
+            <div class="upload-info">
+              <div class="upload-title">上传真实实验手册</div>
+              <div class="upload-meta">
+                <span v-if="courseForm.manualUrl">当前已上传：{{ getFileNameFromUrl(courseForm.manualUrl) }}</span>
+                <span v-else>当前未上传实验手册</span>
+              </div>
+              <div v-if="manualFileName" class="selected-file">待上传：{{ manualFileName }}</div>
+            </div>
+            <div class="upload-actions">
+              <el-upload
+                :auto-upload="false"
+                :show-file-list="false"
+                accept=".pdf,.doc,.docx"
+                :on-change="handleManualChange"
+              >
+                <el-button type="primary" plain>选择手册</el-button>
+              </el-upload>
+              <el-button v-if="manualFileName" @click="clearManualFile">清空选择</el-button>
+              <el-button v-if="courseForm.manualUrl" link type="primary" @click="openResource(courseForm.manualUrl)">
+                查看当前文件
+              </el-button>
+            </div>
+          </div>
+        </el-form-item>
+
+        <div class="upload-hint">
+          新增课程时可以先选择文件，保存课程后会自动上传；编辑课程时也可以直接替换已有文件。
+        </div>
+      </el-form>
+      <template #footer>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="submitting" @click="handleSubmit">
+          {{ isEditMode ? '保存修改' : '创建课程' }}
+        </el-button>
+      </template>
+    </el-dialog>
+  </div>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, computed } from 'vue'
+import { nextTick, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import Layout from './Layout.vue'
+import {
+  createCourse,
+  deleteCourse,
+  downloadCourseResource,
+  listCourses,
+  updateCourse,
+  uploadCourseManual,
+  uploadCoursePpt
+} from '../../api/course'
 
-// 页面数据
-const searchKeyword = ref('')
-const filterStatus = ref('')
+const loading = ref(false)
+const submitting = ref(false)
+const courses = ref([])
+const totalCourses = ref(0)
 const currentPage = ref(1)
 const pageSize = ref(10)
-const totalCourses = ref(0)
+const searchKeyword = ref('')
+const filterStatus = ref('')
 
-// 课程列表数据
-const courses = ref([])
-
-// 班级列表（用于筛选和关联）
-const classes = ref([
-  { id: 1, name: '网络安全1班' },
-  { id: 2, name: '网络安全2班' },
-  { id: 3, name: '网络安全3班' },
-  { id: 4, name: '信息安全班' }
-])
-
-// 对话框数据
 const dialogVisible = ref(false)
-const dialogTitle = ref('添加课程')
-const courseForm = ref({
-  id: '',
-  name: '',
-  description: '',
-  teacherName: '',
-  classId: '',
-  level: '初级',
-  status: 'published'
-})
-
-// 表单验证规则
-const courseRules = reactive({
-  name: [
-    { required: true, message: '请输入课程名称', trigger: 'blur' },
-    { min: 2, max: 100, message: '课程名称长度在 2 到 100 个字符', trigger: 'blur' }
-  ],
-  description: [
-    { required: true, message: '请输入课程描述', trigger: 'blur' },
-    { min: 10, max: 500, message: '课程描述长度在 10 到 500 个字符', trigger: 'blur' }
-  ],
-  teacherName: [
-    { required: true, message: '请输入授课教师姓名', trigger: 'blur' }
-  ],
-  classId: [
-    { required: true, message: '请选择所属班级', trigger: 'change' }
-  ],
-  level: [
-    { required: true, message: '请选择课程难度', trigger: 'change' }
-  ],
-  status: [
-    { required: true, message: '请选择课程状态', trigger: 'change' }
-  ]
-})
-
-// 表单引用
+const isEditMode = ref(false)
 const courseFormRef = ref()
 
-// 获取班级名称
-const getClassName = (classId) => {
-  const classItem = classes.value.find(item => item.id === classId)
-  return classItem ? classItem.name : '无'
+const pptFile = ref(null)
+const manualFile = ref(null)
+const pptFileName = ref('')
+const manualFileName = ref('')
+
+const createEmptyForm = () => ({
+  id: null,
+  title: '',
+  description: '',
+  status: 'published',
+  pptUrl: '',
+  manualUrl: ''
+})
+
+const courseForm = reactive(createEmptyForm())
+
+const courseRules = {
+  title: [{ required: true, message: '请输入课程名称', trigger: 'blur' }]
 }
 
-// 获取难度等级颜色
-const getLevelColor = (level) => {
-  const colorMap = {
-    '初级': 'success',
-    '中级': 'warning',
-    '高级': 'danger'
+const STATUS_LABEL_MAP = {
+  published: '已发布',
+  draft: '草稿',
+  unpublished: '已下架'
+}
+
+const formatDateTime = (value) => {
+  if (!value) {
+    return '-'
   }
-  return colorMap[level] || 'info'
-}
 
-// 获取状态颜色
-const getStatusColor = (status) => {
-  const colorMap = {
-    'published': 'success',
-    'draft': 'warning',
-    'unpublished': 'info'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) {
+    return String(value)
   }
-  return colorMap[status] || 'info'
+
+  return new Intl.DateTimeFormat('zh-CN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit'
+  }).format(date)
 }
 
-// 获取状态文本
-const getStatusText = (status) => {
-  const textMap = {
-    'published': '已发布',
-    'draft': '草稿',
-    'unpublished': '已下架'
+const getStatusLabel = (status) => STATUS_LABEL_MAP[status] || status || '-'
+
+const getStatusTagType = (status) => {
+  if (status === 'published') {
+    return 'success'
   }
-  return textMap[status] || status
+  if (status === 'draft') {
+    return 'warning'
+  }
+  return 'info'
 }
 
-// 加载课程列表
-const loadCourses = () => {
-  // TODO: 真实API接口 - 获取课程列表
-  // axios.get('/api/admin/courses', {
-  //   params: {
-  //     page: currentPage.value,
-  //     pageSize: pageSize.value,
-  //     keyword: searchKeyword.value,
-  //     status: filterStatus.value
-  //   }
-  // })
-  // .then(response => {
-  //   courses.value = response.data.data
-  //   totalCourses.value = response.data.total
-  // })
-  // .catch(error => {
-  //   ElMessage.error('加载课程列表失败：' + error.message)
-  // })
+const normalizeCourse = (item = {}) => ({
+  ...item,
+  title: item.title || item.name || '',
+  description: item.description || '',
+  status: item.status || 'draft',
+  teacher_name: item.teacher_name || '',
+  ppt_url: item.ppt_url || item.pptUrl || '',
+  manual_url: item.manual_url || item.manualUrl || '',
+  create_time: item.create_time || item.createTime || ''
+})
 
-  // Mock数据
-  setTimeout(() => {
-    const mockCourses = [
-      {
-        id: 1,
-        name: '网络安全基础',
-        description: '介绍网络安全的基本概念、原理和防护措施',
-        teacherName: '张教授',
-        classId: 1,
-        level: '初级',
-        status: 'published',
-        studentCount: 120,
-        createTime: '2024-01-15 10:30:00'
-      },
-      {
-        id: 2,
-        name: 'Web安全渗透测试',
-        description: '学习Web应用安全漏洞的识别和渗透测试技术',
-        teacherName: '李老师',
-        classId: 2,
-        level: '中级',
-        status: 'published',
-        studentCount: 85,
-        createTime: '2024-02-20 14:20:00'
-      },
-      {
-        id: 3,
-        name: '密码学原理与应用',
-        description: '深入学习密码学的基本原理和实际应用',
-        teacherName: '王教授',
-        classId: 3,
-        level: '高级',
-        status: 'published',
-        studentCount: 60,
-        createTime: '2024-03-05 09:15:00'
-      },
-      {
-        id: 4,
-        name: '网络攻防实战',
-        description: '通过实际攻防演练提高网络安全实战能力',
-        teacherName: '赵老师',
-        classId: 1,
-        level: '高级',
-        status: 'draft',
-        studentCount: 0,
-        createTime: '2024-03-18 16:45:00'
-      },
-      {
-        id: 5,
-        name: '移动应用安全',
-        description: '学习移动应用的安全开发和防护技术',
-        teacherName: '钱老师',
-        classId: 2,
-        level: '中级',
-        status: 'published',
-        studentCount: 75,
-        createTime: '2024-04-02 11:10:00'
-      }
-    ]
-
-    // 模拟筛选和搜索
-    let filtered = [...mockCourses]
-    if (searchKeyword.value) {
-      filtered = filtered.filter(course => 
-        course.name.includes(searchKeyword.value) || 
-        course.description.includes(searchKeyword.value)
-      )
-    }
-    if (filterStatus.value) {
-      filtered = filtered.filter(course => course.status === filterStatus.value)
-    }
-
-    totalCourses.value = filtered.length
-    courses.value = filtered.slice(
-      (currentPage.value - 1) * pageSize.value,
-      currentPage.value * pageSize.value
-    )
-  }, 500)
+const resetUploadState = () => {
+  pptFile.value = null
+  manualFile.value = null
+  pptFileName.value = ''
+  manualFileName.value = ''
 }
 
-// 搜索和筛选
+const fillForm = (row = {}) => {
+  resetUploadState()
+  Object.assign(courseForm, createEmptyForm(), {
+    id: row.id ?? null,
+    title: row.title || '',
+    description: row.description || '',
+    status: row.status || 'published',
+    pptUrl: row.ppt_url || '',
+    manualUrl: row.manual_url || ''
+  })
+}
+
+const getFileNameFromUrl = (url) => {
+  if (!url) {
+    return ''
+  }
+
+  try {
+    const pathname = new URL(url).pathname
+    return decodeURIComponent(pathname.split('/').pop() || url)
+  } catch {
+    const normalized = String(url).split('?')[0]
+    return decodeURIComponent(normalized.split('/').pop() || normalized)
+  }
+}
+
+const openResource = (url) => {
+  if (!url) {
+    return
+  }
+  window.open(url, '_blank', 'noopener,noreferrer')
+}
+
+const downloadResource = async (row, type) => {
+  await downloadCourseResource(row.id, type, row.title)
+}
+
+const handlePptChange = (uploadFile) => {
+  pptFile.value = uploadFile.raw || null
+  pptFileName.value = uploadFile.name || ''
+}
+
+const handleManualChange = (uploadFile) => {
+  manualFile.value = uploadFile.raw || null
+  manualFileName.value = uploadFile.name || ''
+}
+
+const clearPptFile = () => {
+  pptFile.value = null
+  pptFileName.value = ''
+}
+
+const clearManualFile = () => {
+  manualFile.value = null
+  manualFileName.value = ''
+}
+
+const loadCourses = async () => {
+  loading.value = true
+  try {
+    const response = await listCourses({
+      page: currentPage.value,
+      pageSize: pageSize.value,
+      keyword: searchKeyword.value.trim(),
+      status: filterStatus.value
+    })
+
+    courses.value = Array.isArray(response.data) ? response.data.map(normalizeCourse) : []
+    totalCourses.value = Number(response.total || 0)
+  } catch (error) {
+    courses.value = []
+    totalCourses.value = 0
+  } finally {
+    loading.value = false
+  }
+}
+
 const handleSearch = () => {
-  currentPage.value = 1
-  loadCourses()
-}
-
-const handleFilter = () => {
   currentPage.value = 1
   loadCourses()
 }
@@ -381,107 +391,115 @@ const resetSearch = () => {
   loadCourses()
 }
 
-// 分页处理
 const handleSizeChange = (size) => {
   pageSize.value = size
   currentPage.value = 1
   loadCourses()
 }
 
-const handleCurrentChange = (current) => {
-  currentPage.value = current
+const handleCurrentChange = (page) => {
+  currentPage.value = page
   loadCourses()
 }
 
-// 添加课程
-const handleAddCourse = () => {
-  dialogTitle.value = '添加课程'
-  courseForm.value = {
-    id: '',
-    name: '',
-    description: '',
-    teacherName: '',
-    classId: '',
-    level: '初级',
-    status: 'published'
-  }
+const handleAddCourse = async () => {
+  isEditMode.value = false
+  fillForm()
   dialogVisible.value = true
+  await nextTick()
+  courseFormRef.value?.clearValidate()
 }
 
-// 编辑课程
-const handleEditCourse = (row) => {
-  dialogTitle.value = '编辑课程'
-  courseForm.value = { ...row }
+const handleEditCourse = async (row) => {
+  isEditMode.value = true
+  fillForm(row)
   dialogVisible.value = true
+  await nextTick()
+  courseFormRef.value?.clearValidate()
 }
 
-// 查看课程
-const handleViewCourse = (row) => {
-  // TODO: 跳转到课程详情页面
-  ElMessage.info('查看课程：' + row.name)
-}
+const handleDeleteCourse = async (row) => {
+  try {
+    await ElMessageBox.confirm(`确定删除课程“${row.title}”吗？`, '删除确认', {
+      type: 'warning',
+      confirmButtonText: '删除',
+      cancelButtonText: '取消'
+    })
 
-// 删除课程
-const handleDeleteCourse = (row) => {
-  ElMessageBox.confirm('确定要删除课程《' + row.name + '》吗？删除后不可恢复。', '删除确认', {
-    confirmButtonText: '确定',
-    cancelButtonText: '取消',
-    type: 'warning'
-  })
-  .then(() => {
-    // TODO: 真实API接口 - 删除课程
-    // axios.delete('/api/admin/courses/' + row.id)
-    // .then(() => {
-    //   ElMessage.success('课程删除成功')
-    //   loadCourses()
-    // })
-    // .catch(error => {
-    //   ElMessage.error('删除课程失败：' + error.message)
-    // })
+    await deleteCourse(row.id)
+    ElMessage.success('课程删除成功')
 
-    // Mock删除
-    setTimeout(() => {
-      ElMessage.success('课程删除成功')
-      loadCourses()
-    }, 300)
-  })
-  .catch(() => {
-    // 取消删除
-  })
-}
-
-// 提交表单
-const handleSubmit = () => {
-  if (!courseFormRef.value) return
-  
-  courseFormRef.value.validate((valid) => {
-    if (valid) {
-      // TODO: 真实API接口 - 添加/编辑课程
-      // const method = courseForm.value.id ? 'put' : 'post'
-      // const url = courseForm.value.id ? `/api/admin/courses/${courseForm.value.id}` : '/api/admin/courses'
-      // axios[method](url, courseForm.value)
-      // .then(() => {
-      //   ElMessage.success(dialogTitle.value + '成功')
-      //   dialogVisible.value = false
-      //   loadCourses()
-      // })
-      // .catch(error => {
-      //   ElMessage.error(dialogTitle.value + '失败：' + error.message)
-      // })
-
-      // Mock提交
-      setTimeout(() => {
-        ElMessage.success(dialogTitle.value + '成功')
-        dialogVisible.value = false
-        loadCourses()
-      }, 500)
-    } else {
-      return false
+    if (courses.value.length === 1 && currentPage.value > 1) {
+      currentPage.value -= 1
     }
-  })
+    loadCourses()
+  } catch (error) {
+    if (error === 'cancel') {
+      return
+    }
+  }
 }
 
-// 页面加载时初始化
+const handleSubmit = async () => {
+  if (!courseFormRef.value) {
+    return
+  }
+
+  let courseId = courseForm.id
+  let savedBaseInfo = false
+
+  try {
+    await courseFormRef.value.validate()
+    submitting.value = true
+
+    const payload = {
+      title: courseForm.title.trim(),
+      description: courseForm.description.trim() || null,
+      status: courseForm.status
+    }
+
+    if (isEditMode.value && courseForm.id) {
+      const response = await updateCourse(courseForm.id, payload)
+      courseId = response?.data?.id || courseForm.id
+      savedBaseInfo = true
+    } else {
+      const response = await createCourse(payload)
+      courseId = response?.data?.id
+      savedBaseInfo = true
+      currentPage.value = 1
+    }
+
+    const uploadedLabels = []
+
+    if (pptFile.value && courseId) {
+      await uploadCoursePpt(courseId, pptFile.value)
+      uploadedLabels.push('PPT')
+    }
+
+    if (manualFile.value && courseId) {
+      await uploadCourseManual(courseId, manualFile.value)
+      uploadedLabels.push('实验手册')
+    }
+
+    if (uploadedLabels.length > 0) {
+      ElMessage.success(
+        `${isEditMode.value ? '课程已更新' : '课程已创建'}，并已上传${uploadedLabels.join('、')}`
+      )
+    } else {
+      ElMessage.success(isEditMode.value ? '课程已更新' : '课程创建成功')
+    }
+
+    dialogVisible.value = false
+    await loadCourses()
+  } catch (error) {
+    if (savedBaseInfo) {
+      ElMessage.warning('课程基本信息已保存，但文件上传未全部完成，请重新打开编辑框继续上传')
+    }
+  } finally {
+    submitting.value = false
+  }
+}
+
 onMounted(() => {
   loadCourses()
 })
@@ -489,50 +507,64 @@ onMounted(() => {
 
 <style scoped>
 .course-manage-container {
-  background: rgba(15, 23, 42, 0.6);
-  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.72);
+  border-radius: 12px;
   padding: 2rem;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.16);
+  border: 1px solid rgba(148, 163, 184, 0.16);
 }
 
 .page-header {
-  margin-bottom: 2rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
 }
 
 .page-title {
-  font-size: 1.8rem;
-  font-weight: 600;
-  margin: 0 0 0.5rem 0;
+  margin: 0;
+  font-size: 1.9rem;
+  font-weight: 700;
 }
 
 .page-subtitle {
+  margin: 0.45rem 0 0;
   color: var(--text-secondary);
-  margin: 0;
 }
 
 .operation-area {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 2rem;
-  flex-wrap: wrap;
-  gap: 1rem;
+  margin-bottom: 1.5rem;
 }
 
 .search-filter {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 1rem;
-}
-
-.action-buttons {
-  display: flex;
-  gap: 0.5rem;
+  display: grid;
+  grid-template-columns: minmax(280px, 1.8fr) minmax(180px, 1fr) auto auto;
+  gap: 0.75rem;
 }
 
 .course-list {
-  margin-bottom: 2rem;
+  margin-bottom: 1.5rem;
+}
+
+.resource-tags {
+  display: flex;
+  justify-content: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.35rem;
+}
+
+.resource-actions {
+  display: flex;
+  justify-content: center;
+  gap: 0.25rem;
+  flex-wrap: wrap;
+}
+
+.resource-empty {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
 }
 
 .pagination {
@@ -540,29 +572,73 @@ onMounted(() => {
   justify-content: flex-end;
 }
 
-/* 响应式设计 */
+.upload-card {
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: rgba(15, 23, 42, 0.46);
+  padding: 0.95rem 1rem;
+}
+
+.upload-info {
+  margin-bottom: 0.8rem;
+}
+
+.upload-title {
+  font-weight: 600;
+  margin-bottom: 0.3rem;
+}
+
+.upload-meta,
+.selected-file,
+.upload-hint {
+  color: var(--text-secondary);
+  font-size: 0.92rem;
+}
+
+.selected-file {
+  margin-top: 0.35rem;
+  color: #93c5fd;
+}
+
+.upload-actions {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.upload-hint {
+  margin-top: 0.35rem;
+  padding-left: 92px;
+}
+
+@media (max-width: 960px) {
+  .search-filter {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 @media (max-width: 768px) {
   .course-manage-container {
     padding: 1rem;
   }
 
-  .operation-area {
+  .page-header {
     flex-direction: column;
     align-items: stretch;
   }
 
   .search-filter {
-    justify-content: stretch;
+    grid-template-columns: 1fr;
   }
 
-  .search-filter .el-input {
-    width: 100% !important;
-    margin-right: 0 !important;
+  .pagination {
+    justify-content: center;
   }
 
-  .search-filter .el-select {
-    width: 100% !important;
-    margin-right: 0 !important;
+  .upload-hint {
+    padding-left: 0;
   }
 }
 </style>

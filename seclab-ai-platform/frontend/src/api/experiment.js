@@ -9,6 +9,10 @@ export const experimentApi = {
     return await apiClient.get('/experiments/my/progress')
   },
 
+  getMySummary: async () => {
+    return await apiClient.get('/experiments/my/summary')
+  },
+
   getExperimentById: async (experimentId) => {
     return await apiClient.get(`/experiments/${experimentId}`)
   },

@@ -1,83 +1,92 @@
 import apiClient from './config'
 
-// 获取所有课程
+export const listCourses = async (params = {}) => {
+  return await apiClient.get('/courses', { params })
+}
+
 export const getCourses = async () => {
-  try {
-    const response = await apiClient.get('/courses')
-    return response
-  } catch (error) {
-    console.error('获取课程列表失败:', error)
-    throw error
-  }
+  return await listCourses()
 }
 
-// 获取课程详情
 export const getCourseById = async (courseId) => {
-  try {
-    const response = await apiClient.get(`/courses/${courseId}`)
-    return response
-  } catch (error) {
-    console.error(`获取课程ID为${courseId}的详情失败:`, error)
-    throw error
-  }
+  return await apiClient.get(`/courses/${courseId}`)
 }
 
-// 创建课程
+export const getCourseExperiments = async (courseId) => {
+  return await apiClient.get(`/courses/${courseId}/experiments`)
+}
+
+export const getCourseQuizQuestions = async (courseId) => {
+  return await apiClient.get(`/courses/${courseId}/quiz/questions`)
+}
+
+export const submitCourseQuizAnswer = async (courseId, payload) => {
+  return await apiClient.post(`/courses/${courseId}/quiz/answer`, payload)
+}
+
 export const createCourse = async (courseData) => {
-  try {
-    const response = await apiClient.post('/courses', courseData)
-    return response
-  } catch (error) {
-    console.error('创建课程失败:', error)
-    throw error
-  }
+  return await apiClient.post('/courses', courseData)
 }
 
-// 更新课程
 export const updateCourse = async (courseId, courseData) => {
-  try {
-    const response = await apiClient.put(`/courses/${courseId}`, courseData)
-    return response
-  } catch (error) {
-    console.error(`更新课程ID为${courseId}的信息失败:`, error)
-    throw error
-  }
+  return await apiClient.put(`/courses/${courseId}`, courseData)
 }
 
-// 上传课程视频
-export const uploadCourseVideo = async (courseId, videoFile) => {
-  try {
-    const formData = new FormData()
-    formData.append('video', videoFile)
-    
-    const response = await apiClient.post(`/courses/${courseId}/upload-video`, formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data'
-      }
-    })
-    
-    return response
-  } catch (error) {
-    console.error(`上传课程ID为${courseId}的视频失败:`, error)
-    throw error
-  }
+export const deleteCourse = async (courseId) => {
+  return await apiClient.delete(`/courses/${courseId}`)
 }
 
-// 上传课程视频封面
-export const uploadCourseCover = async (courseId, coverFile) => {
-  try {
-    const formData = new FormData()
-    formData.append('cover', coverFile)
-    
-    const response = await apiClient.post(`/courses/${courseId}/upload-cover`, formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data'
-      }
-    })
-    
-    return response
-  } catch (error) {
-    console.error(`上传课程ID为${courseId}的视频封面失败:`, error)
-    throw error
+const uploadCourseFile = async (courseId, fieldName, file, endpoint) => {
+  const formData = new FormData()
+  formData.append(fieldName, file)
+  return await apiClient.post(`/courses/${courseId}/${endpoint}`, formData, {
+    headers: {
+      'Content-Type': 'multipart/form-data'
+    }
+  })
+}
+
+export const uploadCourseVideo = async (courseId, file) => {
+  return await uploadCourseFile(courseId, 'video', file, 'upload-video')
+}
+
+export const uploadCoursePpt = async (courseId, file) => {
+  return await uploadCourseFile(courseId, 'ppt', file, 'upload-ppt')
+}
+
+export const uploadCourseManual = async (courseId, file) => {
+  return await uploadCourseFile(courseId, 'manual', file, 'upload-manual')
+}
+
+export const uploadCourseCover = async (courseId, file) => {
+  return await uploadCourseFile(courseId, 'cover', file, 'upload-cover')
+}
+
+export const downloadCourseResource = async (courseId, resourceType, courseTitle = 'course') => {
+  const blob = await apiClient.get(`/courses/${courseId}/resources/${resourceType}/download`, {
+    responseType: 'blob'
+  })
+
+  const extensionMap = {
+    ppt: '.pptx',
+    manual: '.pdf'
   }
+  const labelMap = {
+    ppt: '课程PPT',
+    manual: '实验手册'
+  }
+
+  const extension = extensionMap[resourceType] || ''
+  const label = labelMap[resourceType] || '课程资料'
+  const safeTitle = String(courseTitle || 'course').replace(/[\\/:*?"<>|]+/g, '_')
+  const fileName = `${safeTitle}-${label}${extension}`
+
+  const url = window.URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = fileName
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.URL.revokeObjectURL(url)
 }

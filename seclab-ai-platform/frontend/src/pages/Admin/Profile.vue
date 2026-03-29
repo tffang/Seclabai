@@ -1,8 +1,7 @@
-﻿<script setup>
+<script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRouter } from 'vue-router'
-import Layout from './Layout.vue'
 import { useUserStore } from '../../store/user'
 
 const router = useRouter()
@@ -68,13 +67,13 @@ const loadProfile = async () => {
 const copyUid = async () => {
   const uid = userStore.userInfo?.studentId || userStore.userInfo?.student_id
   if (!uid) {
-    ElMessage.warning('暂无可复制的UID')
+    ElMessage.warning('暂无可复制的 UID')
     return
   }
 
   try {
     await navigator.clipboard.writeText(uid)
-    ElMessage.success('UID已复制')
+    ElMessage.success('UID 已复制')
   } catch {
     ElMessage.warning('复制失败，请手动复制')
   }
@@ -91,12 +90,16 @@ const saveProfile = async () => {
     return
   }
 
-  const hasPasswordInput = !!(passwordForm.oldPassword || passwordForm.newPassword || passwordForm.confirmPassword)
+  const hasPasswordInput = Boolean(
+    passwordForm.oldPassword || passwordForm.newPassword || passwordForm.confirmPassword
+  )
+
   if (hasPasswordInput) {
     if (!passwordForm.oldPassword || !passwordForm.newPassword || !passwordForm.confirmPassword) {
       ElMessage.warning('若要修改密码，请把三个密码项填写完整')
       return
     }
+
     if (passwordForm.newPassword !== passwordForm.confirmPassword) {
       ElMessage.warning('两次新密码不一致')
       return
@@ -113,7 +116,7 @@ const saveProfile = async () => {
     })
 
     if (!profileOk) {
-      ElMessage.error('资料更新失败，请稍后重试')
+      ElMessage.error(userStore.lastError || '资料更新失败，请稍后重试')
       return
     }
 
@@ -122,8 +125,9 @@ const saveProfile = async () => {
         oldPassword: passwordForm.oldPassword,
         newPassword: passwordForm.newPassword
       })
+
       if (!passwordOk) {
-        ElMessage.error('资料已更新，但密码修改失败')
+        ElMessage.error(userStore.lastError || '资料已更新，但密码修改失败')
         return
       }
     }
@@ -145,104 +149,102 @@ onMounted(loadProfile)
 </script>
 
 <template>
-  <Layout>
-    <div class="profile-page" v-loading="loading">
-      <h1 class="page-title">{{ displayName }} 的个人主页</h1>
+  <div class="profile-page" v-loading="loading">
+    <h1 class="page-title">{{ displayName }} 的个人主页</h1>
 
-      <section class="profile-header-card">
-        <div class="banner" />
-        <div class="profile-meta">
-          <div class="avatar">{{ displayName.slice(0, 1) }}</div>
-          <div class="identity">
-            <h2>{{ displayName }}</h2>
-            <p>{{ bio }}</p>
-            <div class="identity-grid">
-              <div v-for="item in metaItems" :key="item.label" class="identity-item">
-                <span class="label">{{ item.label }}</span>
-                <span class="value">{{ item.value }}</span>
-              </div>
+    <section class="profile-header-card">
+      <div class="banner" />
+      <div class="profile-meta">
+        <div class="avatar">{{ displayName.slice(0, 1) }}</div>
+        <div class="identity">
+          <h2>{{ displayName }}</h2>
+          <p>{{ bio }}</p>
+          <div class="identity-grid">
+            <div v-for="item in metaItems" :key="item.label" class="identity-item">
+              <span class="label">{{ item.label }}</span>
+              <span class="value">{{ item.value }}</span>
             </div>
           </div>
-          <div class="meta-actions">
-            <el-button plain type="primary" @click="copyUid">复制UID</el-button>
-            <el-button type="primary" @click="openEdit">编辑资料</el-button>
-            <el-button @click="logout">退出</el-button>
-          </div>
         </div>
-      </section>
-
-      <section class="content-grid">
-        <div class="left-column">
-          <el-card class="panel-card">
-            <template #header>
-              <div class="panel-title">个人简述</div>
-            </template>
-            <div class="bio-box">{{ bio }}</div>
-          </el-card>
-
-          <el-card class="panel-card">
-            <template #header>
-              <div class="panel-title">系统动态</div>
-            </template>
-            <div class="empty-box">暂无系统动态</div>
-          </el-card>
+        <div class="meta-actions">
+          <el-button plain type="primary" @click="copyUid">复制 UID</el-button>
+          <el-button type="primary" @click="openEdit">编辑资料</el-button>
+          <el-button @click="logout">退出</el-button>
         </div>
+      </div>
+    </section>
 
-        <div class="right-column">
-          <el-card class="panel-card side-card">
-            <template #header>
-              <div class="panel-title">管理成就</div>
-            </template>
-            <div class="empty-box">暂无管理成就</div>
-          </el-card>
+    <section class="content-grid">
+      <div class="left-column">
+        <el-card class="panel-card">
+          <template #header>
+            <div class="panel-title">个人简述</div>
+          </template>
+          <div class="bio-box">{{ bio }}</div>
+        </el-card>
 
-          <el-card class="panel-card side-card">
-            <template #header>
-              <div class="panel-title">操作记录</div>
-            </template>
-            <div class="empty-box small">暂无操作记录</div>
-          </el-card>
-        </div>
-      </section>
+        <el-card class="panel-card">
+          <template #header>
+            <div class="panel-title">系统动态</div>
+          </template>
+          <div class="empty-box">暂无系统动态</div>
+        </el-card>
+      </div>
 
-      <el-dialog v-model="editVisible" title="编辑资料（含改密码）" width="560px">
-        <el-form label-position="top">
-          <el-form-item label="账号">
-            <el-input v-model="editForm.studentId" />
-          </el-form-item>
-          <el-form-item label="姓名">
-            <el-input v-model="editForm.name" />
-          </el-form-item>
-          <el-form-item label="性别">
-            <el-select v-model="editForm.gender" placeholder="请选择性别">
-              <el-option label="男" value="男" />
-              <el-option label="女" value="女" />
-              <el-option label="保密" value="保密" />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="岗位">
-            <el-input v-model="editForm.major" />
-          </el-form-item>
+      <div class="right-column">
+        <el-card class="panel-card side-card">
+          <template #header>
+            <div class="panel-title">管理成就</div>
+          </template>
+          <div class="empty-box">暂无管理成就</div>
+        </el-card>
 
-          <div class="divider">如需修改密码再填写下面三项</div>
+        <el-card class="panel-card side-card">
+          <template #header>
+            <div class="panel-title">操作记录</div>
+          </template>
+          <div class="empty-box small">暂无操作记录</div>
+        </el-card>
+      </div>
+    </section>
 
-          <el-form-item label="原密码">
-            <el-input v-model="passwordForm.oldPassword" type="password" show-password />
-          </el-form-item>
-          <el-form-item label="新密码">
-            <el-input v-model="passwordForm.newPassword" type="password" show-password />
-          </el-form-item>
-          <el-form-item label="确认新密码">
-            <el-input v-model="passwordForm.confirmPassword" type="password" show-password />
-          </el-form-item>
-        </el-form>
-        <template #footer>
-          <el-button @click="editVisible = false">取消</el-button>
-          <el-button type="primary" :loading="saveLoading" @click="saveProfile">保存</el-button>
-        </template>
-      </el-dialog>
-    </div>
-  </Layout>
+    <el-dialog v-model="editVisible" title="编辑资料（含改密码）" width="560px">
+      <el-form label-position="top">
+        <el-form-item label="账号">
+          <el-input v-model="editForm.studentId" />
+        </el-form-item>
+        <el-form-item label="姓名">
+          <el-input v-model="editForm.name" />
+        </el-form-item>
+        <el-form-item label="性别">
+          <el-select v-model="editForm.gender" placeholder="请选择性别">
+            <el-option label="男" value="男" />
+            <el-option label="女" value="女" />
+            <el-option label="保密" value="保密" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="岗位">
+          <el-input v-model="editForm.major" />
+        </el-form-item>
+
+        <div class="divider">如需修改密码再填写下面三项</div>
+
+        <el-form-item label="原密码">
+          <el-input v-model="passwordForm.oldPassword" type="password" show-password />
+        </el-form-item>
+        <el-form-item label="新密码">
+          <el-input v-model="passwordForm.newPassword" type="password" show-password />
+        </el-form-item>
+        <el-form-item label="确认新密码">
+          <el-input v-model="passwordForm.confirmPassword" type="password" show-password />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="editVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saveLoading" @click="saveProfile">保存</el-button>
+      </template>
+    </el-dialog>
+  </div>
 </template>
 
 <style scoped>

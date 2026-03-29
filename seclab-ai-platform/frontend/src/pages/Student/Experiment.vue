@@ -4,7 +4,10 @@
       <section v-if="experiment" class="card hero-card">
         <div class="hero-top">
           <el-button link type="primary" @click="backToList">返回实验列表</el-button>
-          <span class="hero-status">{{ statusText }}</span>
+          <div class="hero-actions">
+            <el-button link type="success" @click="goToAiHelper">咨询 AI 助手</el-button>
+            <span class="hero-status">{{ statusText }}</span>
+          </div>
         </div>
         <h1>{{ experiment.title }}</h1>
         <p class="hero-desc">{{ experiment.description || '暂无实验简介' }}</p>
@@ -44,18 +47,41 @@
             <div class="section-title">靶机环境</div>
             <div v-if="!launchReady" class="empty-text">该实验暂未配置可访问的靶机地址</div>
             <template v-else>
-              <div class="target-url">{{ currentLabUrl }}</div>
+              <div class="target-url">{{ currentLabUrl || '启动后显示访问地址' }}</div>
+
+              <div v-if="runningOtherInstance" class="runtime-alert warn">
+                <span>
+                  当前正在运行：
+                  {{ runningOtherInstance.experiment_title || `实验 #${runningOtherInstance.experiment_id}` }}
+                </span>
+                <el-button
+                  size="small"
+                  type="danger"
+                  :loading="stopOtherLoading"
+                  @click="handleStopOtherLab"
+                >
+                  关闭后再做当前实验
+                </el-button>
+              </div>
+
+              <div v-if="cooldownRemainingSeconds > 0 && !hasRunningInstance" class="runtime-alert cool">
+                当前实验冷却中，剩余 {{ formatDuration(cooldownRemainingSeconds) }}
+              </div>
+
               <div class="action-row">
-                <el-button type="primary" :loading="launchLoading" @click="handleStartLab">
-                  {{ hasRunningInstance ? '打开靶机' : '开始做题' }}
+                <el-button
+                  type="primary"
+                  :loading="launchLoading"
+                  :disabled="startBlocked"
+                  @click="handleStartLab"
+                >
+                  {{ startButtonText }}
                 </el-button>
                 <el-button v-if="hasRunningInstance" :loading="stopLoading" @click="handleStopLab">
                   关闭环境
                 </el-button>
               </div>
-              <p class="tip-text">
-                {{ hasRunningInstance ? '当前环境正在运行，可直接进入。' : '点击开始做题后将启动实验环境。' }}
-              </p>
+              <p class="tip-text">{{ labHintText }}</p>
             </template>
           </div>
 
@@ -96,7 +122,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import Layout from './Layout.vue'
@@ -111,6 +137,7 @@ const loading = ref(false)
 const submitLoading = ref(false)
 const launchLoading = ref(false)
 const stopLoading = ref(false)
+const stopOtherLoading = ref(false)
 
 const experiment = ref(null)
 const steps = ref([])
@@ -122,6 +149,10 @@ const submittedFlag = ref('')
 const submitResult = ref(null)
 const defaultLabUrl = ref('')
 const activeInstance = ref(null)
+const runningOtherInstance = ref(null)
+const cooldownRemainingSeconds = ref(0)
+
+let cooldownTimer = null
 
 function normalizeEntryPath(entryPath) {
   const text = String(entryPath || '/').trim()
@@ -155,6 +186,34 @@ function maskFlag(flag) {
   return `${text.slice(0, 3)}***${text.slice(-3)}`
 }
 
+function formatDuration(value) {
+  const seconds = Math.max(0, Number(value || 0))
+  const minutes = Math.floor(seconds / 60)
+  const rest = seconds % 60
+  if (minutes <= 0) {
+    return `${rest} 秒`
+  }
+  return `${minutes} 分 ${String(rest).padStart(2, '0')} 秒`
+}
+
+function stopCooldownTimer() {
+  if (!cooldownTimer) return
+  clearInterval(cooldownTimer)
+  cooldownTimer = null
+}
+
+function syncCooldownTimer() {
+  stopCooldownTimer()
+  if (cooldownRemainingSeconds.value <= 0) return
+  cooldownTimer = setInterval(() => {
+    if (cooldownRemainingSeconds.value <= 0) {
+      stopCooldownTimer()
+      return
+    }
+    cooldownRemainingSeconds.value -= 1
+  }, 1000)
+}
+
 const statusText = computed(() => {
   if (Number(progressInfo.value.solved || 0) === 1) return '已完成'
   if (Number(progressInfo.value.submit_count || 0) > 0) return '进行中'
@@ -173,8 +232,41 @@ const launchReady = computed(() => {
   return Boolean(currentLabUrl.value || experiment.value?.compose_path || experiment.value?.host_port)
 })
 
+const startBlocked = computed(() => {
+  if (hasRunningInstance.value) return false
+  return Boolean(runningOtherInstance.value) || cooldownRemainingSeconds.value > 0
+})
+
+const startButtonText = computed(() => {
+  if (hasRunningInstance.value) return '打开靶机'
+  if (runningOtherInstance.value) return '需先关闭其他实验'
+  if (cooldownRemainingSeconds.value > 0) return `冷却中 ${formatDuration(cooldownRemainingSeconds.value)}`
+  return '开始做题'
+})
+
+const labHintText = computed(() => {
+  if (hasRunningInstance.value) {
+    return '当前环境正在运行，可直接进入。'
+  }
+  if (runningOtherInstance.value) {
+    const title = runningOtherInstance.value.experiment_title || `实验 #${runningOtherInstance.value.experiment_id}`
+    return `你当前正在运行「${title}」，请先关闭后再开启当前实验。`
+  }
+  if (cooldownRemainingSeconds.value > 0) {
+    return `当前实验环境冷却中，请 ${formatDuration(cooldownRemainingSeconds.value)} 后重试。`
+  }
+  return '点击开始做题后将启动实验环境。'
+})
+
 function backToList() {
   router.push('/student/experiments')
+}
+
+function goToAiHelper() {
+  router.push({
+    path: '/student/ai-helper',
+    query: { experiment_id: experimentId }
+  })
 }
 
 function openLabInNewTab() {
@@ -187,8 +279,26 @@ function openLabInNewTab() {
 
 async function loadMyLabInstance() {
   const payload = await labApi.getMyInstances()
-  const rows = payload?.data || []
-  activeInstance.value = rows.find((item) => Number(item.experiment_id) === experimentId && item.status === 'running') || null
+  const rows = Array.isArray(payload?.data) ? payload.data : []
+
+  activeInstance.value =
+    rows.find((item) => Number(item.experiment_id) === experimentId && item.status === 'running') || null
+
+  runningOtherInstance.value =
+    rows.find((item) => item.status === 'running' && Number(item.experiment_id) !== experimentId) || null
+
+  if (activeInstance.value) {
+    cooldownRemainingSeconds.value = 0
+  } else {
+    const currentLabStopped = rows.find(
+      (item) =>
+        Number(item.experiment_id) === experimentId &&
+        item.status === 'stopped' &&
+        Number(item.cooldown_remaining_seconds || 0) > 0
+    )
+    cooldownRemainingSeconds.value = Number(currentLabStopped?.cooldown_remaining_seconds || 0)
+  }
+  syncCooldownTimer()
 }
 
 async function refreshProgressAndSubmissions() {
@@ -203,7 +313,7 @@ async function refreshProgressAndSubmissions() {
 
 async function loadData() {
   if (!Number.isFinite(experimentId) || experimentId <= 0) {
-    ElMessage.error('实验ID无效')
+    ElMessage.error('实验 ID 无效')
     return
   }
 
@@ -234,6 +344,17 @@ async function handleStartLab() {
     return
   }
 
+  if (runningOtherInstance.value) {
+    const title = runningOtherInstance.value.experiment_title || `实验 #${runningOtherInstance.value.experiment_id}`
+    ElMessage.warning(`请先关闭正在运行的实验：${title}`)
+    return
+  }
+
+  if (cooldownRemainingSeconds.value > 0) {
+    ElMessage.warning(`当前实验冷却中，请 ${formatDuration(cooldownRemainingSeconds.value)} 后再试`)
+    return
+  }
+
   launchLoading.value = true
   try {
     const payload = await labApi.createInstance({
@@ -244,17 +365,34 @@ async function handleStartLab() {
       id: payload?.data?.id,
       experiment_id: experimentId,
       status: 'running',
-      target_url: payload?.data?.target_url || defaultLabUrl.value
+      target_url: payload?.data?.target_url || defaultLabUrl.value,
+      experiment_title: experiment.value?.title || ''
     }
+    runningOtherInstance.value = null
+    cooldownRemainingSeconds.value = 0
+    stopCooldownTimer()
     ElMessage.success('靶机已启动')
     openLabInNewTab()
   } catch (error) {
-    const retrySeconds = Number(error?.response?.data?.data?.retry_after_seconds || 0)
+    const apiData = error?.response?.data || {}
+    const retrySeconds = Number(apiData?.data?.retry_after_seconds || 0)
     if (retrySeconds > 0) {
-      ElMessage.error(`环境冷却中，请 ${retrySeconds} 秒后再试`)
+      cooldownRemainingSeconds.value = retrySeconds
+      syncCooldownTimer()
+      ElMessage.error(`环境冷却中，请 ${formatDuration(retrySeconds)} 后再试`)
       return
     }
-    ElMessage.error(error?.response?.data?.message || '启动靶机失败')
+
+    const blockingInstanceId = Number(apiData?.data?.blocking_instance_id || 0)
+    if (blockingInstanceId > 0) {
+      runningOtherInstance.value = {
+        id: blockingInstanceId,
+        experiment_id: Number(apiData?.data?.blocking_experiment_id || 0),
+        experiment_title: apiData?.data?.blocking_experiment_title || ''
+      }
+    }
+
+    ElMessage.error(apiData?.message || '启动靶机失败')
   } finally {
     launchLoading.value = false
   }
@@ -268,10 +406,27 @@ async function handleStopLab() {
     await labApi.updateInstanceStatus(activeInstance.value.id, 'stopped')
     activeInstance.value = null
     ElMessage.success('靶机环境已关闭')
+    await loadMyLabInstance()
   } catch (error) {
     ElMessage.error(error?.response?.data?.message || '关闭靶机失败')
   } finally {
     stopLoading.value = false
+  }
+}
+
+async function handleStopOtherLab() {
+  if (!runningOtherInstance.value?.id) return
+
+  stopOtherLoading.value = true
+  try {
+    await labApi.updateInstanceStatus(runningOtherInstance.value.id, 'stopped')
+    ElMessage.success('已关闭正在运行的实验')
+    runningOtherInstance.value = null
+    await loadMyLabInstance()
+  } catch (error) {
+    ElMessage.error(error?.response?.data?.message || '关闭实验失败')
+  } finally {
+    stopOtherLoading.value = false
   }
 }
 
@@ -297,6 +452,7 @@ async function handleSubmitFlag() {
 }
 
 onMounted(loadData)
+onBeforeUnmount(stopCooldownTimer)
 </script>
 
 <style scoped>
@@ -327,6 +483,12 @@ onMounted(loadData)
   display: flex;
   justify-content: space-between;
   gap: 12px;
+}
+
+.hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .hero-desc,
@@ -398,6 +560,26 @@ onMounted(loadData)
   word-break: break-all;
   color: #7dd3fc;
   margin-bottom: 10px;
+}
+
+.runtime-alert {
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  display: grid;
+  gap: 8px;
+}
+
+.runtime-alert.warn {
+  border: 1px solid rgba(251, 146, 60, 0.45);
+  background: rgba(124, 45, 18, 0.25);
+  color: #fdba74;
+}
+
+.runtime-alert.cool {
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(14, 116, 144, 0.2);
+  color: #7dd3fc;
 }
 
 .submit-btn {

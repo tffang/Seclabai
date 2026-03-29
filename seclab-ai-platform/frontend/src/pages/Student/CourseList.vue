@@ -1,827 +1,462 @@
-<template>
+﻿<template>
   <Layout>
-    <div class="course-list-container">
-      <!-- 搜索和筛选 -->
-      <div class="filter-section">
-        <div class="filter-controls">
-          <div class="filter-tags">
-            <el-tag
-              v-for="filter in filters"
-              :key="filter"
-              :type="activeFilters.includes(filter) ? 'primary' : ''"
-              @click="toggleFilter(filter)"
-              size="small"
-              :class="{ 'active': activeFilters.includes(filter) }"
-            >
-              {{ filter }}
-            </el-tag>
+    <div class="course-page" v-loading="loading">
+      <section class="hero-card">
+        <div>
+          <p class="hero-breadcrumb">课程模块 / 视频学习</p>
+          <h1>课程列表</h1>
+          <p class="hero-sub">目前共有 {{ totalCourses }} 门课程，可按关键词和资源类型快速筛选。</p>
+        </div>
+        <div class="hero-stats">
+          <div class="hero-stat">
+            <strong>{{ totalCourses }}</strong>
+            <span>课程总数</span>
+          </div>
+          <div class="hero-stat filter">
+            <strong>{{ filteredCourseCount }}</strong>
+            <span>筛选结果</span>
+          </div>
+          <div class="hero-stat video">
+            <strong>{{ videoReadyCount }}</strong>
+            <span>含视频课程</span>
+          </div>
+          <div class="hero-stat download">
+            <strong>{{ downloadableCount }}</strong>
+            <span>可下载资料</span>
           </div>
         </div>
-      </div>
+      </section>
 
-      <!-- 课程列表 -->
-      <div class="course-grid">
-        <div
+      <section class="toolbar-card">
+        <el-input
+          v-model="keyword"
+          placeholder="搜索课程名称、简介或教师"
+          clearable
+          class="search-input"
+        />
+        <el-select v-model="statusFilter" placeholder="状态筛选" class="tool-select" clearable>
+          <el-option label="全部状态" value="" />
+          <el-option label="已发布" value="published" />
+          <el-option label="草稿" value="draft" />
+          <el-option label="已下线" value="unpublished" />
+        </el-select>
+        <el-select v-model="resourceFilter" placeholder="资源筛选" class="tool-select" clearable>
+          <el-option label="全部资源" value="" />
+          <el-option label="含视频" value="video" />
+          <el-option label="含PPT" value="ppt" />
+          <el-option label="含手册" value="manual" />
+          <el-option label="可下载资料" value="downloadable" />
+        </el-select>
+      </section>
+
+      <section class="course-grid">
+        <article
           v-for="course in filteredCourses"
           :key="course.id"
           class="course-card"
-          @click="viewCourseDetail(course.id)"
+          @click="openCourse(course.id)"
         >
-          <!-- 课程封面 -->
-          <div class="course-cover">
-            <!-- 课程图片封面 -->
-            <img v-if="course.image" :src="course.image" :alt="course.title" class="course-image">
-            <!-- 使用渐变背景作为备选 -->
-            <div v-else class="course-cover-fallback" :style="{ background: course.coverColor }"></div>
-            
-            <!-- 播放按钮 -->
-            <div class="play-button">
-              <i class="el-icon-video-camera"></i>
-            </div>
-            
-            <!-- 课程评分和徽章 -->
-            <div class="course-badges">
-              <el-tag v-if="course.status" :type="course.statusType" size="small">{{ course.status }}</el-tag>
-              <div class="course-rating" v-if="course.rating">
-                <span class="star-rating">⭐️</span>
-                <span class="rating-value">{{ course.rating.toFixed(1) }}</span>
-              </div>
-            </div>
-            
-            <!-- 课程标题和描述叠加层 -->
-            <div class="course-overlay">
-              <h3 class="course-title">{{ course.title }}</h3>
-              <p class="course-description">{{ course.description }}</p>
-            </div>
-            
-            <!-- 课程收藏按钮 -->
-            <div class="course-favorite" @click.stop="toggleFavorite(course)">
-              <i :class="course.isFavorite ? 'el-icon-star-on' : 'el-icon-star-off'"></i>
-            </div>
+          <div class="cover-wrap">
+            <img :src="course.coverUrl" :alt="course.title" class="cover-image" />
+            <span class="status-chip">{{ statusText(course.status) }}</span>
           </div>
 
-          <!-- 课程信息 -->
-          <div class="course-info">
-            <div class="course-tags">
-              <el-tag v-if="course.badge" size="mini" class="course-badge">{{ course.badge }}</el-tag>
-              <span v-if="course.isNew" class="tag new-tag">新</span>
-              <span v-if="course.isHot" class="tag hot-tag">热</span>
-              <span v-if="course.isRecommended" class="tag recommended-tag">推</span>
+          <div class="card-body">
+            <h3 class="course-title">{{ course.title }}</h3>
+            <p class="video-line">对应教学视频：{{ course.videoTitle }}</p>
+
+            <div class="resource-row">
+              <span class="res-tag" :class="{ on: !!course.video_url }">视频</span>
+              <span class="res-tag" :class="{ on: !!course.ppt_url }">PPT</span>
+              <span class="res-tag" :class="{ on: !!course.manual_url }">手册</span>
             </div>
-            <div class="course-meta">
-              <span class="meta-item category">{{ course.category }}</span>
-              <span class="meta-item">{{ course.duration }}</span>
-              <span class="meta-item">{{ course.studentsCount }}人学习</span>
+
+            <div class="footer-row">
+              <span class="teacher-line">教师：{{ course.teacher_name || '未设置' }}</span>
+              <el-button type="primary" class="enter-btn" size="small" @click.stop="openCourse(course.id)">
+                进入学习
+              </el-button>
             </div>
-            <el-button type="primary" size="small" class="start-button">
-              开始学习 →
-            </el-button>
           </div>
-        </div>
-      </div>
+        </article>
+
+        <div v-if="!loading && filteredCourses.length === 0" class="empty-card">当前筛选条件下暂无课程</div>
+      </section>
     </div>
   </Layout>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import Layout from './Layout.vue'
+import { getCourses } from '../../api/course'
 
 const router = useRouter()
+const loading = ref(false)
+const courses = ref([])
+const keyword = ref('')
+const statusFilter = ref('')
+const resourceFilter = ref('')
 
-// 搜索和筛选
-const activeFilters = ref([])
-const filters = ['Web安全', '系统安全', '网络安全', '密码学', '漏洞威胁']
+const fallbackCovers = [
+  '1.SQL注入攻防实战.png',
+  '2.XSS漏洞深度解析.png',
+  '3.文件上传漏洞突破 .png',
+  '4.中间件漏洞利用.png',
+  '5.组件漏洞挖掘.png',
+  '6.框架漏洞利用.png',
+  '7.业务逻辑漏洞实战.png',
+  '8.内网渗透技术.png',
+  '9.代码审计进阶.png',
+  '10.CTF攻防实战.png',
+  '11.红队武器库.png',
+  '12.漏洞挖掘方法论.png'
+]
 
-// 课程数据（模拟数据，实际项目中从API获取）
-const courses = ref([
-  {
-    id: 1,
-    title: 'SQL注入攻防实战',
-    rating: 5,
-    description: '本课程详细介绍SQL注入攻击的原理、分类和防御技术...',
-    duration: '8小时',
-    category: 'Web安全',
-    status: '可开始',
-    statusType: '',
-    progress: 0,
-    coverColor: 'linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%)',
-    image: '/images/courses/1.SQL注入攻防实战.png',
-    icon: '🔍',
-    studentsCount: 1250,
-    isNew: false,
-    isHot: true,
-    isRecommended: false,
-    badge: '🔥',
-    isFavorite: false
-  },
-  {
-    id: 2,
-    title: 'XSS漏洞深度解析',
-    rating: 4.5,
-    description: '本课程深入讲解跨站脚本攻击(XSS)和跨站请求伪造(CSRF)攻击的原理和防御方法...',
-    duration: '7小时',
-    category: 'Web安全',
-    status: '可开始',
-    statusType: '',
-    progress: 0,
-    coverColor: 'linear-gradient(135deg, #f368e0 0%, #ee5a24 100%)',
-    image: '/images/courses/2.XSS漏洞深度解析.png',
-    icon: '⚡',
-    studentsCount: 980,
-    isNew: false,
-    isHot: true,
-    isRecommended: true,
-    badge: '⭐',
-    isFavorite: false
-  },
-  {
-    id: 3,
-    title: '文件上传漏洞突破',
-    rating: 4.8,
-    description: '本课程介绍文件上传漏洞的原理、分类和防御方法...',
-    duration: '7小时',
-    category: '网络安全',
-    status: '可开始',
-    statusType: '',
-    progress: 0,
-    coverColor: 'linear-gradient(135deg, #00d2d3 0%, #54a0ff 100%)',
-    image: '/images/courses/3.文件上传漏洞突破 .png',
-    icon: '🛡️',
-    studentsCount: 850,
-    isNew: false,
-    isHot: false,
-    isRecommended: true,
-    badge: '🏆',
-    isFavorite: false
-  },
-  {
-    id: 4,
-    title: '中间件漏洞利用',
-    rating: 4.7,
-    description: '本课程深入分析中间件漏洞的特点和利用技术...',
-    duration: '10小时',
-    category: '漏洞威胁',
-    status: '可开始',
-    statusType: '',
-    progress: 0,
-    coverColor: 'linear-gradient(135deg, #ff9ff3 0%, #feca57 100%)',
-    image: '/images/courses/4.中间件漏洞利用.png',
-    icon: '🎯',
-    studentsCount: 630,
-    isNew: true,
-    isHot: false,
-    isRecommended: false,
-    badge: '🆕',
-    isFavorite: false
-  },
-  {
-    id: 5,
-    title: '组件漏洞挖掘',
-    rating: 4.9,
-    description: '本课程介绍组件漏洞的挖掘方法和防御技术...',
-    duration: '12小时',
-    category: '密码学',
-    status: '可开始',
-    statusType: '',
-    progress: 0,
-    coverColor: 'linear-gradient(135deg, #a29bfe 0%, #6c5ce7 100%)',
-    image: '/images/courses/5.组件漏洞挖掘.png',
-    icon: '🔐',
-    studentsCount: 1520,
-    isNew: false,
-    isHot: true,
-    isRecommended: true,
-    badge: '⭐',
-    isFavorite: false
-  },
-  {
-    id: 6,
-    title: '框架漏洞利用',
-    rating: 4.6,
-    description: '本课程讲解框架漏洞的利用方法和防御技术...',
-    duration: '9小时',
-    category: '系统安全',
-    status: '可开始',
-    statusType: '',
-    progress: 0,
-    coverColor: 'linear-gradient(135deg, #00d2d3 0%, #00a8ff 100%)',
-    image: '/images/courses/6.框架漏洞利用.png',
-    icon: '🔧',
-    studentsCount: 720,
-    isNew: false,
-    isHot: false,
-    isRecommended: false,
-    badge: '📚',
-    isFavorite: false
-  },
-  {
-    id: 7,
-    title: '网络协议分析',
-    rating: 4.4,
-    description: '深入学习网络协议的工作原理和分析方法...',
-    duration: '11小时',
-    category: '网络安全',
-    status: '可开始',
-    statusType: '',
-    progress: 0,
-    coverColor: 'linear-gradient(135deg, #1dd1a1 0%, #00d2d3 100%)',
-    image: '/images/courses/7.业务逻辑漏洞实战.png',
-    icon: '🌐',
-    studentsCount: 580,
-    isNew: true,
-    isHot: true,
-    isRecommended: false,
-    badge: '🔥',
-    isFavorite: false
-  },
-  {
-    id: 8,
-    title: '安全编程实践',
-    rating: 4.3,
-    description: '学习如何编写安全可靠的代码，避免常见的安全漏洞...',
-    duration: '10小时',
-    category: '系统安全',
-    status: '可开始',
-    statusType: '',
-    progress: 0,
-    coverColor: 'linear-gradient(135deg, #54a0ff 0%, #00d2d3 100%)',
-    image: '/images/courses/8.内网渗透技术.png',
-    icon: '💻',
-    studentsCount: 450,
-    isNew: false,
-    isHot: false,
-    isRecommended: true,
-    badge: '🏆',
-    isFavorite: false
-  },
-  {
-    id: 9,
-    title: '防火墙技术',
-    rating: 4.7,
-    description: '本课程详细介绍防火墙的工作原理、配置和管理技术...',
-    duration: '8小时',
-    category: '网络安全',
-    status: '可开始',
-    statusType: '',
-    progress: 0,
-    coverColor: 'linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%)',
-    image: '/images/courses/9.代码审计进阶.png',
-    icon: '🔥',
-    studentsCount: 680,
-    isNew: false,
-    isHot: true,
-    isRecommended: false,
-    badge: '🔥',
-    isFavorite: false
-  },
-  {
-    id: 10,
-    title: 'RSA加密算法',
-    rating: 4.9,
-    description: '深入学习RSA加密算法的原理、实现和应用...',
-    duration: '9小时',
-    category: '密码学',
-    status: '可开始',
-    statusType: '',
-    progress: 0,
-    coverColor: 'linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%)',
-    image: '/images/courses/10.CTF攻防实战.png',
-    icon: '🔐',
-    studentsCount: 920,
-    isNew: true,
-    isHot: true,
-    isRecommended: true,
-    badge: '⭐',
-    isFavorite: false
-  },
-  {
-    id: 11,
-    title: '漏洞扫描与评估',
-    rating: 4.5,
-    description: '学习如何使用漏洞扫描工具识别和评估系统安全漏洞...',
-    duration: '10小时',
-    category: '漏洞威胁',
-    status: '可开始',
-    statusType: '',
-    progress: 0,
-    coverColor: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
-    image: '/images/courses/11.红队武器库.png',
-    icon: '🔍',
-    studentsCount: 520,
-    isNew: false,
-    isHot: false,
-    isRecommended: false,
-    badge: '📚',
-    isFavorite: false
-  },
-  {
-    id: 12,
-    title: '移动应用安全',
-    rating: 4.6,
-    description: '本课程讲解移动应用安全的常见威胁和防护措施...',
-    duration: '8小时',
-    category: 'Web安全',
-    status: '可开始',
-    statusType: '',
-    progress: 0,
-    coverColor: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
-    image: '/images/courses/12.漏洞挖掘方法论.png',
-    icon: '📱',
-    studentsCount: 780,
-    isNew: true,
-    isHot: false,
-    isRecommended: true,
-    badge: '🆕',
-    isFavorite: false
-  }
-])
+const titleCoverRules = [
+  { keys: ['sql'], cover: '1.SQL注入攻防实战.png' },
+  { keys: ['xss', 'csrf'], cover: '2.XSS漏洞深度解析.png' },
+  { keys: ['ids', 'ips'], cover: '9.代码审计进阶.png' },
+  { keys: ['apt'], cover: '11.红队武器库.png' },
+  { keys: ['防火墙'], cover: '8.内网渗透技术.png' },
+  { keys: ['古典密码'], cover: '10.CTF攻防实战.png' },
+  { keys: ['公钥密码'], cover: '12.漏洞挖掘方法论.png' },
+  { keys: ['rsa'], cover: '5.组件漏洞挖掘.png' },
+  { keys: ['数字签名'], cover: '6.框架漏洞利用.png' },
+  { keys: ['操作系统'], cover: '4.中间件漏洞利用.png' },
+  { keys: ['可信计算'], cover: '7.业务逻辑漏洞实战.png' },
+  { keys: ['网络安全概述'], cover: '3.文件上传漏洞突破 .png' }
+]
 
-// 计算过滤后的课程
+function pickCover(course, index) {
+  const text = `${course.title || ''} ${course.description || ''}`.toLowerCase()
+  const matched = titleCoverRules.find((rule) => rule.keys.some((key) => text.includes(key)))
+  const coverName = matched ? matched.cover : fallbackCovers[index % fallbackCovers.length]
+  return `/images/courses/${encodeURIComponent(coverName)}`
+}
+
+function readVideoTitle(url, fallback) {
+  if (!url) return fallback || '未设置'
+  const fileName = decodeURIComponent(String(url).split('/').pop() || '')
+  const noExt = fileName.replace(/\.[^/.]+$/, '')
+  return noExt.replace(/^[\d.\-\s]+/, '').trim() || fallback || '未设置'
+}
+
+function statusText(status) {
+  if (status === 'draft') return '草稿'
+  if (status === 'unpublished') return '已下线'
+  return '已发布'
+}
+
+const renderedCourses = computed(() =>
+  (courses.value || []).map((course, index) => {
+    const coverUrl = pickCover(course, index)
+    const videoTitle = readVideoTitle(course.video_url, course.title)
+    const searchText = `${course.title || ''} ${course.description || ''} ${course.teacher_name || ''} ${videoTitle}`.toLowerCase()
+    return {
+      ...course,
+      coverUrl,
+      videoTitle,
+      searchText
+    }
+  })
+)
+
 const filteredCourses = computed(() => {
-  return courses.value.filter(course => {
-    const matchesFilter = activeFilters.value.length === 0 ||
-                         activeFilters.value.includes(course.category)
-    return matchesFilter
+  const kw = keyword.value.trim().toLowerCase()
+  return renderedCourses.value.filter((course) => {
+    const keywordOk = !kw || course.searchText.includes(kw)
+    const statusOk = !statusFilter.value || String(course.status || 'published') === statusFilter.value
+
+    let resourceOk = true
+    if (resourceFilter.value === 'video') resourceOk = !!course.video_url
+    if (resourceFilter.value === 'ppt') resourceOk = !!course.ppt_url
+    if (resourceFilter.value === 'manual') resourceOk = !!course.manual_url
+    if (resourceFilter.value === 'downloadable') resourceOk = !!course.ppt_url || !!course.manual_url
+
+    return keywordOk && statusOk && resourceOk
   })
 })
 
-// 切换筛选条件
-const toggleFilter = (filter) => {
-  if (activeFilters.value.includes(filter)) {
-    activeFilters.value = activeFilters.value.filter(f => f !== filter)
-  } else {
-    activeFilters.value.push(filter)
-  }
-}
+const totalCourses = computed(() => renderedCourses.value.length)
+const filteredCourseCount = computed(() => filteredCourses.value.length)
+const videoReadyCount = computed(() => renderedCourses.value.filter((course) => !!course.video_url).length)
+const downloadableCount = computed(() =>
+  renderedCourses.value.filter((course) => !!course.ppt_url || !!course.manual_url).length
+)
 
-// 查看课程详情
-const viewCourseDetail = (courseId) => {
-  // 实际项目中使用路由跳转
-  console.log('查看课程详情:', courseId)
+function openCourse(courseId) {
+  if (!courseId) return
   router.push(`/student/course/${courseId}`)
 }
 
-// 切换收藏状态
-const toggleFavorite = (course) => {
-  course.isFavorite = !course.isFavorite
-  console.log(course.isFavorite ? '收藏成功' : '取消收藏')
-  // 实际项目中这里会调用API更新收藏状态
-}
-
-// 页面加载时获取数据
-onMounted(() => {
-  fetchCourses()
-})
-
-// 获取课程列表
-const fetchCourses = async () => {
+async function fetchCourses() {
+  loading.value = true
   try {
-    // 实际项目中这里会调用真实的API
-    // const response = await axios.get('/api/courses')
-    // courses.value = response.data
+    const response = await getCourses()
+    courses.value = Array.isArray(response?.data) ? response.data : []
   } catch (error) {
-    console.error('获取课程列表失败:', error)
+    ElMessage.error(error?.response?.data?.message || '课程加载失败')
+  } finally {
+    loading.value = false
   }
 }
+
+onMounted(fetchCourses)
 </script>
 
 <style scoped>
-.course-list-container {
-  max-width: 1400px;
+.course-page {
+  max-width: 1450px;
   margin: 0 auto;
-}
-
-/* 筛选区域动画 */
-.filter-section {
-  animation: filterSectionEnter 0.8s ease-out forwards;
-  opacity: 0;
-  transform: translateY(20px);
-  margin-top: 2rem;
-}
-
-@keyframes filterSectionEnter {
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.filter-tags .el-tag {
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.filter-tags .el-tag:hover {
-  transform: translateY(-3px) scale(1.05);
-  box-shadow: 0 6px 15px rgba(64, 158, 255, 0.3);
-}
-
-.filter-tags .el-tag.active {
-  transform: translateY(-3px) scale(1.05);
-  box-shadow: 0 6px 20px rgba(64, 158, 255, 0.5);
-  animation: tagPulse 0.5s ease-out;
-}
-
-@keyframes tagPulse {
-  0% { transform: translateY(-3px) scale(1.05); }
-  50% { transform: translateY(-3px) scale(1.1); }
-  100% { transform: translateY(-3px) scale(1.05); }
-}
-
-/* 筛选区域 */
-.filter-section {
+  padding-top: 6px;
+  min-height: calc(100vh - 170px);
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  margin-bottom: 3rem;
+  gap: 14px;
 }
 
-.filter-controls {
+.hero-card,
+.toolbar-card,
+.course-card,
+.empty-card {
+  border-radius: 16px;
+  border: 1px solid rgba(59, 130, 246, 0.35);
+  background: linear-gradient(180deg, rgba(12, 32, 80, 0.3), rgba(10, 28, 70, 0.35));
+  box-shadow: 0 14px 32px rgba(2, 8, 24, 0.35);
+}
+
+.hero-card {
+  padding: 18px;
   display: flex;
-  justify-content: flex-start;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 1rem;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.filter-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
+.hero-breadcrumb {
+  margin: 0;
+  color: #7fb2ff;
+  font-size: 13px;
 }
 
-.filter-tags .el-tag {
-  border-radius: 25px;
-  padding: 0.75rem 1.25rem;
-  cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  border-color: rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--text-secondary);
-  font-size: 0.95rem;
-  font-weight: 500;
+.hero-card h1 {
+  margin: 6px 0 8px;
+  color: #dbeafe;
+  font-size: 32px;
 }
 
-/* 页面加载动画 */
-.course-list-container {
-  animation: fadeIn 0.8s ease-out;
+.hero-sub {
+  margin: 0;
+  color: #93a9c9;
 }
 
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.hero-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(120px, 1fr));
+  gap: 10px;
+  min-width: 320px;
 }
 
-/* 课程列表 */
+.hero-stat {
+  border-radius: 12px;
+  border: 1px solid rgba(71, 125, 223, 0.45);
+  background: rgba(8, 23, 56, 0.8);
+  padding: 10px;
+}
+
+.hero-stat strong {
+  display: block;
+  color: #60a5fa;
+  font-size: 28px;
+}
+
+.hero-stat span {
+  color: #9cb2d6;
+  font-size: 12px;
+}
+
+.hero-stat.filter strong {
+  color: #38bdf8;
+}
+
+.hero-stat.video strong {
+  color: #22c55e;
+}
+
+.hero-stat.download strong {
+  color: #f59e0b;
+}
+
+.toolbar-card {
+  padding: 12px;
+  display: grid;
+  grid-template-columns: 1fr 180px 180px;
+  gap: 10px;
+}
+
+.search-input :deep(.el-input__wrapper),
+.tool-select :deep(.el-select__wrapper) {
+  background: rgba(7, 20, 48, 0.85);
+  box-shadow: 0 0 0 1px rgba(70, 126, 221, 0.36) inset;
+}
+
+.search-input :deep(.el-input__inner),
+.tool-select :deep(.el-select__selected-item),
+.tool-select :deep(.el-select__placeholder) {
+  color: #cfe0ff;
+}
+
 .course-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
-  gap: 3.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 16px;
 }
 
 .course-card {
-  background: rgba(15, 23, 42, 0.8);
-  border: 1px solid rgba(64, 158, 255, 0.2);
-  border-radius: 12px;
   overflow: hidden;
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
-  animation: slideUp 0.6s ease-out forwards;
-  opacity: 0;
-  transform: translateY(30px);
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-
-.course-card:nth-child(1) { animation-delay: 0.1s; }
-.course-card:nth-child(2) { animation-delay: 0.2s; }
-.course-card:nth-child(3) { animation-delay: 0.3s; }
-.course-card:nth-child(4) { animation-delay: 0.4s; }
-.course-card:nth-child(5) { animation-delay: 0.5s; }
-.course-card:nth-child(6) { animation-delay: 0.6s; }
-.course-card:nth-child(7) { animation-delay: 0.7s; }
-.course-card:nth-child(8) { animation-delay: 0.8s; }
-.course-card:nth-child(9) { animation-delay: 0.9s; }
-.course-card:nth-child(10) { animation-delay: 1.0s; }
-.course-card:nth-child(11) { animation-delay: 1.1s; }
-.course-card:nth-child(12) { animation-delay: 1.2s; }
-
-@keyframes slideUp {
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  transition: transform 0.2s ease, border-color 0.2s ease;
 }
 
 .course-card:hover {
-  transform: translateY(-8px);
-  box-shadow: 0 12px 25px rgba(0, 0, 0, 0.4);
-  border-color: rgba(64, 158, 255, 0.4);
+  transform: translateY(-3px);
+  border-color: rgba(114, 171, 255, 0.9);
 }
 
-.course-card:active {
-  transform: translateY(-4px);
-  transition: all 0.1s ease;
-}
-
-.course-cover {
-  height: 240px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.cover-wrap {
+  padding: 12px 12px 0;
   position: relative;
-  overflow: hidden;
-  transition: all 0.3s ease;
-  background: #000;
-  flex-shrink: 0;
 }
 
-.course-image {
+.cover-image {
   width: 100%;
-  height: 100%;
+  height: 176px;
   object-fit: cover;
-  transition: all 0.3s ease;
-}
-
-.course-cover:hover .course-image {
-  transform: scale(1.1);
-}
-
-.course-cover-fallback {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-}
-
-/* 播放按钮（已隐藏） */
-.play-button {
-  display: none;
-}
-
-/* 课程徽章 */
-.course-badges {
-  position: absolute;
-  top: 15px;
-  left: 15px;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-/* 课程评分 */
-.course-rating {
-  background: rgba(0, 0, 0, 0.7);
-  color: #ffd700;
-  padding: 4px 8px;
   border-radius: 12px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.8rem;
-  font-weight: 600;
+  border: 1px solid rgba(102, 153, 252, 0.32);
+  display: block;
 }
 
-.star-rating {
-  font-size: 0.9rem;
-}
-
-.rating-value {
-  font-weight: 700;
-}
-
-/* 课程叠加层 */
-.course-overlay {
+.status-chip {
   position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.8) 0%, transparent 100%);
-  padding: 1.5rem 1.25rem 1rem;
-  z-index: 2;
+  right: 16px;
+  top: 16px;
+  background: #eaffdf;
+  color: #70ab64;
+  border: 1px solid #b9dcae;
+  border-radius: 8px;
+  padding: 2px 10px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.card-body {
+  padding: 12px 14px 14px;
 }
 
 .course-title {
-  font-size: 1.15rem;
+  margin: 0 0 8px;
+  color: #eaf2ff;
+  font-size: 18px;
+  line-height: 1.2;
   font-weight: 700;
-  margin-bottom: 0.5rem;
-  color: white;
-  line-height: 1.4;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
-.course-description {
-  font-size: 0.85rem;
-  color: rgba(255, 255, 255, 0.8);
-  line-height: 1.5;
-  margin-bottom: 0;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+.video-line {
+  margin: 0 0 12px;
+  color: #b8cae8;
+  font-size: 14px;
+  line-height: 1.35;
 }
 
-/* 课程收藏按钮 */
-.course-favorite {
-  position: absolute;
-  top: 15px;
-  right: 15px;
-  font-size: 1.2rem;
-  color: rgba(255, 255, 255, 0.8);
-  cursor: pointer;
-  z-index: 2;
-  transition: all 0.3s ease;
-  padding: 6px;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.5);
-}
-
-.course-favorite:hover {
-  color: #ffd700;
-  transform: scale(1.2);
-}
-
-.course-favorite i.el-icon-star-on {
-  color: #ffd700;
-  text-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
-}
-
-.course-info {
-  padding: 1.5rem;
-  background: rgba(15, 23, 42, 0.8);
-  transition: all 0.3s ease;
-  flex-grow: 1;
-  display: flex;
-  flex-direction: column;
-}
-
-/* 课程标签 */
-.course-tags {
+.resource-row {
   display: flex;
   gap: 8px;
-  margin-bottom: 12px;
-  flex-wrap: wrap;
+  margin-bottom: 14px;
 }
 
-.course-badge {
-  background: rgba(0, 0, 0, 0.5) !important;
-  color: #fff !important;
-  border: none !important;
+.res-tag {
+  padding: 3px 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  color: #7e8899;
+  background: #eff2f6;
+  border: 1px solid #d7dde5;
 }
 
-.tag {
-  padding: 2px 8px;
-  border-radius: 10px;
-  font-size: 0.7rem;
-  font-weight: 600;
-  color: white;
-  display: inline-block;
+.res-tag.on {
+  color: #68ad58;
+  background: #ebffe6;
+  border-color: #b9e2af;
 }
 
-.new-tag {
-  background: linear-gradient(135deg, #ff6b6b, #ee5a24);
-}
-
-.hot-tag {
-  background: linear-gradient(135deg, #feca57, #ff9ff3);
-}
-
-.recommended-tag {
-  background: linear-gradient(135deg, #48dbfb, #00d2d3);
-}
-
-.course-meta {
+.footer-row {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.8rem;
-  margin-bottom: auto;
-  font-size: 0.85rem;
-  color: rgba(255, 255, 255, 0.7);
-  padding-bottom: 1.25rem;
-}
-
-.meta-item {
-  display: flex;
+  justify-content: space-between;
   align-items: center;
-  font-weight: 500;
+  gap: 10px;
 }
 
-.meta-item.category {
-  background: rgba(64, 158, 255, 0.2);
-  padding: 4px 8px;
-  border-radius: 12px;
-  border: 1px solid rgba(64, 158, 255, 0.3);
-  color: #4facfe;
-  font-size: 0.75rem;
+.teacher-line {
+  color: #b7c9e8;
+  font-size: 14px;
 }
 
-.start-button {
-  width: 100%;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+.enter-btn {
   border-radius: 8px;
-  height: 42px;
-  font-size: 0.95rem;
+  height: 38px;
+  padding: 0 16px;
   font-weight: 600;
-  background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
-  border: none;
-  box-shadow: 0 4px 12px rgba(79, 172, 254, 0.3);
+}
+
+.empty-card {
+  grid-column: 1 / -1;
+  min-height: 150px;
   display: flex;
   align-items: center;
   justify-content: center;
+  color: #93acd4;
 }
 
-.start-button:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 18px rgba(79, 172, 254, 0.6);
-}
-
-.start-button:active {
-  transform: translateY(0);
-  box-shadow: 0 2px 8px rgba(79, 172, 254, 0.4);
-}
-
-.course-card:hover .course-info {
-  background: rgba(15, 23, 42, 0.95);
-}
-
-.meta-item.category {
-  padding: 0.25rem 0.75rem;
-  border-radius: 12px;
-  font-size: 0.75rem;
-  font-weight: 500;
-  text-transform: capitalize;
-}
-
-/* 不同类别的颜色 */
-.category-Web安全 {
-  background: linear-gradient(135deg, rgba(255, 107, 107, 0.2), rgba(238, 90, 36, 0.2));
-  color: #ff6b6b;
-  border: 1px solid rgba(255, 107, 107, 0.3);
-}
-
-.category-系统安全 {
-  background: linear-gradient(135deg, rgba(0, 210, 211, 0.2), rgba(0, 168, 255, 0.2));
-  color: #00d2d3;
-  border: 1px solid rgba(0, 210, 211, 0.3);
-}
-
-.category-网络安全 {
-  background: linear-gradient(135deg, rgba(29, 209, 161, 0.2), rgba(0, 210, 211, 0.2));
-  color: #1dd1a1;
-  border: 1px solid rgba(29, 209, 161, 0.3);
-}
-
-.category-密码学 {
-  background: linear-gradient(135deg, rgba(162, 155, 254, 0.2), rgba(108, 92, 231, 0.2));
-  color: #a29bfe;
-  border: 1px solid rgba(162, 155, 254, 0.3);
-}
-
-.category-漏洞威胁 {
-  background: linear-gradient(135deg, rgba(255, 159, 243, 0.2), rgba(254, 202, 87, 0.2));
-  color: #ff9ff3;
-  border: 1px solid rgba(255, 159, 243, 0.3);
-}
-
-.meta-item {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.start-button {
-  width: 100%;
-}
-
-/* 响应式设计 */
-@media (max-width: 768px) {
-  .course-stats {
-    grid-template-columns: repeat(2, 1fr);
+@media (max-width: 1200px) {
+  .course-grid {
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   }
 
-  .filter-section {
+  .course-title {
+    font-size: 16px;
+  }
+
+  .video-line {
+    font-size: 13px;
+  }
+
+  .teacher-line {
+    font-size: 13px;
+  }
+
+  .res-tag {
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 980px) {
+  .hero-card {
     flex-direction: column;
   }
 
-  .search-box {
-    max-width: 100%;
+  .hero-stats {
+    min-width: 0;
   }
 
+  .toolbar-card {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 860px) {
   .course-grid {
     grid-template-columns: 1fr;
   }

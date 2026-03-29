@@ -75,7 +75,7 @@ async function showCoolStartup() {
     chalk.gray('   ├─ POST   ') + chalk.yellow('/api/auth/login') + chalk.gray('     - 用户登录') + '\n' +
     chalk.gray('   ├─ GET    ') + chalk.yellow('/api/courses') + chalk.gray('      - 获取课程列表') + '\n' +
     chalk.gray('   ├─ GET    ') + chalk.yellow('/api/students') + chalk.gray('     - 获取学生列表') + '\n' +
-    chalk.gray('   └─ GET    ') + chalk.yellow('/api/classes') + chalk.gray('      - 获取班级列表') + '\n\n' +
+    '\n' +
     chalk.white('👤 默认账号:') + '\n' +
     chalk.gray('   ├─ 管理员: ') + chalk.cyan('admin') + chalk.gray(' / ') + chalk.cyan('admin123') + '\n' +
     chalk.gray('   ├─ 教师:   ') + chalk.cyan('teacher') + chalk.gray(' / ') + chalk.cyan('teacher123') + '\n' +

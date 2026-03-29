@@ -12,7 +12,10 @@
                     "labs:import":  "node scripts/import-lab-challenges.js",
                     "labs:import:dry":  "node scripts/import-lab-challenges.js --dry-run",
                     "labs:import:all":  "node scripts/import-lab-challenges.js --include-draft",
-                    "labs:scaffold:web":  "node scripts/scaffold-web-vuln-challenges.js"
+                    "labs:scaffold:web":  "node scripts/scaffold-web-vuln-challenges.js",
+                    "teaching:import:dry":  "node scripts/import-teaching-doc.js",
+                    "teaching:import":  "node scripts/import-teaching-doc.js --apply",
+                    "ai:reindex":  "node scripts/rebuild-rag-index.js"
                 },
     "dependencies":  {
                          "bcrypt":  "^6.0.0",

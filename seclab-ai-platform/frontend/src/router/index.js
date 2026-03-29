@@ -1,37 +1,28 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { useUserStore } from '../store/user'
 
-// 导入需要直接使用的组件
-import StudentProfile from '../pages/Student/Profile.vue'
-import StudentExperiment from '../pages/Student/Experiment.vue'
+function normalizeRole(role) {
+  return String(role || '').trim().toLowerCase()
+}
 
-// 路由配置
 const routes = [
-  // 欢迎页
   {
     path: '/',
     name: 'Welcome',
     component: () => import('../pages/Welcome/Welcome.vue'),
     meta: { requiresAuth: false, title: '欢迎来到网络安全实验平台' }
   },
-  
-  // 登录页
   {
     path: '/login',
     name: 'Login',
     component: () => import('../pages/Access/Login.vue'),
     meta: { requiresAuth: false, title: '登录 - 网络安全实验平台' }
   },
-  
-  // 注册页
   {
     path: '/register',
     name: 'Register',
     component: () => import('../pages/Access/Register.vue'),
     meta: { requiresAuth: false, title: '注册 - 网络安全实验平台' }
   },
-  
-  // 学生端路由
   {
     path: '/student',
     name: 'Student',
@@ -62,11 +53,16 @@ const routes = [
         component: () => import('../pages/Student/ExperimentList.vue'),
         meta: { title: '实验列表 - 网络安全实验平台' }
       },
-      { path: 'experiment/:id', name: 'StudentExperiment', component: StudentExperiment, meta: { title: '实验页面 - 网络安全实验平台' } },
+      {
+        path: 'experiment/:id',
+        name: 'StudentExperiment',
+        component: () => import('../pages/Student/Experiment.vue'),
+        meta: { title: '实验页面 - 网络安全实验平台' }
+      },
       {
         path: 'profile',
         name: 'StudentProfile',
-        component: StudentProfile,
+        component: () => import('../pages/Student/Profile.vue'),
         meta: { title: '个人中心 - 网络安全实验平台' }
       },
       {
@@ -85,12 +81,10 @@ const routes = [
         path: 'ai-helper',
         name: 'StudentAIHelper',
         component: () => import('../pages/Student/AIHelper.vue'),
-        meta: { title: 'AI助手 - 网络安全实验平台' }
+        meta: { title: 'AI 助手 - 网络安全实验平台' }
       }
     ]
   },
-  
-  // 教师端路由
   {
     path: '/teacher',
     name: 'Teacher',
@@ -123,11 +117,10 @@ const routes = [
       }
     ]
   },
-  
-  // 管理员端路由
   {
     path: '/admin',
     name: 'Admin',
+    component: () => import('../pages/Admin/Layout.vue'),
     redirect: '/admin/dashboard',
     meta: { requiresAuth: true, role: 'admin' },
     children: [
@@ -138,10 +131,10 @@ const routes = [
         meta: { title: '管理员首页 - 网络安全实验平台' }
       },
       {
-        path: 'profile',
-        name: 'AdminProfile',
-        component: () => import('../pages/Admin/Profile.vue'),
-        meta: { title: '管理员中心 - 网络安全实验平台' }
+        path: 'students',
+        name: 'AdminStudentManage',
+        component: () => import('../pages/Admin/StudentManage.vue'),
+        meta: { title: '学生管理 - 网络安全实验平台' }
       },
       {
         path: 'courses',
@@ -156,21 +149,13 @@ const routes = [
         meta: { title: '实验管理 - 网络安全实验平台' }
       },
       {
-        path: 'students',
-        name: 'AdminStudentManage',
-        component: () => import('../pages/Admin/StudentManage.vue'),
-        meta: { title: '学生管理 - 网络安全实验平台' }
-      },
-      {
-        path: 'classes',
-        name: 'AdminClassManage',
-        component: () => import('../pages/Admin/ClassManage.vue'),
-        meta: { title: '班级管理 - 网络安全实验平台' }
+        path: 'profile',
+        name: 'AdminProfile',
+        component: () => import('../pages/Admin/Profile.vue'),
+        meta: { title: '管理员中心 - 网络安全实验平台' }
       }
     ]
   },
-  
-  // 404页面
   {
     path: '/:pathMatch(.*)*',
     name: 'NotFound',
@@ -179,88 +164,65 @@ const routes = [
   }
 ]
 
-// 创建路由实例
 const router = createRouter({
   history: createWebHistory(),
   routes,
   scrollBehavior(to, from, savedPosition) {
     if (savedPosition) {
       return savedPosition
-    } else {
-      return { top: 0 }
     }
+    return { top: 0 }
   }
 })
 
-// 路由守卫
-router.beforeEach((to, from) => {
-  console.log('路由守卫 - 访问路径:', to.path)
-  
-  // 设置页面标题
+router.beforeEach((to) => {
   if (to.meta.title) {
     document.title = to.meta.title
   }
-  
-  // 从localStorage获取用户信息
-  const userInfoStr = localStorage.getItem('userInfo')
-  const isLoggedIn = localStorage.getItem('isLoggedIn')
-  let userInfo = null
-  
-  if (userInfoStr && isLoggedIn === 'true') {
-    try {
-      userInfo = JSON.parse(userInfoStr)
-      // 移除打印完整用户信息的日志，保护用户隐私
-      // console.log('路由守卫 - 用户信息:', userInfo)
-    } catch (error) {
-      console.error('解析用户信息失败', error)
-      // 清除错误的用户信息
-      localStorage.removeItem('userInfo')
-      localStorage.removeItem('isLoggedIn')
-      localStorage.removeItem('token')
-    }
-  } else {
-    // 移除打印用户信息的日志，保护用户隐私
-    // console.log('路由守卫 - 用户信息:', null)
-  }
-  
-  // 检查是否需要登录
-  const requiresAuth = to.matched.some(record => record.meta.requiresAuth)
-  console.log('路由守卫 - 是否需要登录:', requiresAuth)
-  
-  if (requiresAuth) {
-    if (!userInfo) {
-      // 未登录，跳转到登录页
-      console.log('路由守卫 - 未登录，跳转到登录页')
-      return { name: 'Login', query: { redirect: to.fullPath } }
-    } else {
-      // 已登录，检查角色权限
-      const requiredRole = to.matched.find(record => record.meta.role)?.meta.role
-      console.log('路由守卫 - 需要的角色:', requiredRole)
-      
-      if (requiredRole && requiredRole !== userInfo.role) {
-        // 角色不匹配，跳转到对应角色的首页
-        console.log('路由守卫 - 角色不匹配，跳转到对应角色的首页')
-        switch (userInfo.role) {
-          case 'student':
-            return { name: 'StudentDashboard' }
-          case 'teacher':
-            return { name: 'TeacherCourseManage' }
-          case 'admin':
-            return { name: 'AdminDashboard' }
-          default:
-            return { name: 'Login' }
-        }
-      }
-      // 角色匹配，继续访问
-      console.log('路由守卫 - 已登录且角色匹配，继续访问')
-      return true
-    }
-  } else {
-    // 不需要登录的页面，允许所有用户访问，包括已登录用户
-    // 移除已登录用户访问登录页时的自动跳转，让用户可以切换账号登录
-    console.log('路由守卫 - 不需要登录，继续访问')
+
+  const requiresAuth = to.matched.some((record) => record.meta.requiresAuth)
+  if (!requiresAuth) {
     return true
   }
+
+  const userInfoStr = sessionStorage.getItem('userInfo')
+  const isLoggedIn = sessionStorage.getItem('isLoggedIn') === 'true'
+  if (!userInfoStr || !isLoggedIn) {
+    return { name: 'Login', query: { redirect: to.fullPath } }
+  }
+
+  let userInfo = null
+  try {
+    userInfo = JSON.parse(userInfoStr)
+  } catch (error) {
+    console.error('解析用户信息失败', error)
+    sessionStorage.removeItem('userInfo')
+    sessionStorage.removeItem('token')
+    sessionStorage.removeItem('isLoggedIn')
+    return { name: 'Login', query: { redirect: to.fullPath } }
+  }
+
+  const userRole = normalizeRole(userInfo?.role)
+  if (!userRole) {
+    return { name: 'Login', query: { redirect: to.fullPath } }
+  }
+
+  const requiredRoleRaw = to.matched.find((record) => record.meta.role)?.meta.role
+  const requiredRole = normalizeRole(requiredRoleRaw)
+  if (requiredRole && requiredRole !== userRole) {
+    switch (userRole) {
+      case 'student':
+        return { name: 'StudentDashboard' }
+      case 'teacher':
+        return { name: 'TeacherCourseManage' }
+      case 'admin':
+        return { name: 'AdminDashboard' }
+      default:
+        return { name: 'Login' }
+    }
+  }
+
+  return true
 })
 
 export default router

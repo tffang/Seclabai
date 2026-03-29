@@ -1,403 +1,690 @@
 <template>
   <Layout>
-    <div class="ai-helper-container">
-      <!-- AI助手头部 -->
-      <div class="ai-header">
-        <div class="header-left">
-          <div class="ai-logo">
-            <i class="el-icon-robot"></i>
-            <span class="logo-text">SecLab AI</span>
-            <el-tag size="small" type="info">Beta</el-tag>
+    <div class="ai-helper-page">
+      <section class="hero-panel">
+        <div class="hero-copy">
+          <span class="hero-pill">RAG 智能助教</span>
+          <h1>SecLab AI 问答中心</h1>
+          <p>基于知识库检索增强与大模型推理，实时辅助你的实验排查、思路验证和步骤推进。</p>
+          <div class="connect-row">
+            <span class="status-dot" :class="connectionState" />
+            <span>{{ connectionText }}</span>
           </div>
         </div>
-        <div class="header-right">
-          <el-button link icon="el-icon-setting" @click="showSettings"></el-button>
-        </div>
-      </div>
-
-      <!-- AI助手主体内容 -->
-      <div class="ai-content">
-        <div class="ai-intro">
-          <div class="ai-avatar">
-            <i class="el-icon-shield"></i>
-          </div>
-          <h2 class="ai-title">SecLab AI 智能助手</h2>
-          <p class="ai-description">
-            您的网络安全学习伙伴，可以解答安全知识、辅助安全学习、提供实验指导
-          </p>
-        </div>
-
-        <!-- 常见问题快捷按钮 -->
-        <div class="quick-questions">
-          <el-button type="default" size="small" v-for="(question, index) in commonQuestions" :key="index" @click="askQuestion(question)">
-            {{ question }}
+        <div class="hero-actions">
+          <el-button :loading="statusLoading" class="action-btn ghost-btn" @click="loadStatus">刷新状态</el-button>
+          <el-button
+            v-if="canReindex"
+            type="primary"
+            :loading="reindexing"
+            class="action-btn solid-btn"
+            @click="handleReindex"
+          >
+            重建知识索引
           </el-button>
         </div>
+      </section>
 
-        <!-- 聊天记录区域 -->
-        <div class="chat-history" ref="chatHistory">
-          <div
-            v-for="(message, index) in messages"
-            :key="index"
-            class="message-item"
-            :class="message.isUser ? 'user-message' : 'ai-message'"
-          >
-            <div class="message-avatar">
-              <i v-if="message.isUser" class="el-icon-user"></i>
-              <i v-else class="el-icon-robot"></i>
-            </div>
-            <div class="message-content">
-              <div class="message-text">{{ message.text }}</div>
-            </div>
+      <section class="status-grid">
+        <article class="status-card">
+          <div class="card-label">AI 服务</div>
+          <div class="card-value">{{ status?.llmConfigured ? '已接入' : '未接入' }}</div>
+          <div class="card-desc">{{ status?.chatModel || '未配置模型' }}</div>
+        </article>
+        <article class="status-card">
+          <div class="card-label">知识文档</div>
+          <div class="card-value">{{ status?.knowledgeDocuments?.total || 0 }}</div>
+          <div class="card-desc">已导入资料总数</div>
+        </article>
+        <article class="status-card">
+          <div class="card-label">索引分片</div>
+          <div class="card-value">{{ status?.index?.chunkCount || 0 }}</div>
+          <div class="card-desc">
+            {{ status?.index?.stale ? '索引待更新' : '索引状态正常' }}
           </div>
-        </div>
-      </div>
+        </article>
+      </section>
 
-      <!-- 输入区域 -->
-      <div class="input-section">
-        <div class="input-container">
-          <el-input
-            v-model="inputMessage"
-            placeholder="输入您的问题，例如：什么是XSS攻击？如何防范SQL注入？..."
-            @keyup.enter="sendMessage"
-            resize="none"
-            type="textarea"
-            :rows="1"
-            class="chat-input"
-          >
-            <template #prepend>
-              <i class="el-icon-edit"></i>
+      <section v-if="experimentId" class="context-panel">
+        <el-alert title="已绑定实验上下文" type="info" :closable="false" show-icon>
+          <template #default>
+            本次提问将自动携带实验 ID：{{ experimentId }}，回答会更贴近当前实验流程。
+          </template>
+        </el-alert>
+      </section>
+
+      <section class="workspace-grid">
+        <aside class="guide-panel">
+          <h3>快捷提问</h3>
+          <div class="quick-list">
+            <button
+              v-for="(question, index) in quickQuestions"
+              :key="index"
+              type="button"
+              class="quick-item"
+              @click="sendMessage(question)"
+            >
+              {{ question }}
+            </button>
+          </div>
+
+          <h3>使用建议</h3>
+          <ul class="tips-list">
+            <li>先描述你做到了哪一步，再贴错误信息。</li>
+            <li>一次只问一个问题，答案会更稳定。</li>
+            <li>卡住时附上输入参数和返回现象。</li>
+          </ul>
+        </aside>
+
+        <div class="chat-panel">
+          <div ref="chatContainer" class="chat-list" v-loading="historyLoading">
+            <template v-if="messages.length > 0">
+              <div
+                v-for="(message, index) in messages"
+                :key="message.localId || index"
+                class="chat-item"
+                :class="message.role === 'user' ? 'from-user' : 'from-ai'"
+              >
+                <div class="avatar">{{ message.role === 'user' ? '我' : 'AI' }}</div>
+                <div class="bubble">
+                  <div class="content">{{ message.text }}</div>
+                  <div v-if="message.sources?.length" class="sources">
+                    <div class="sources-title">参考来源</div>
+                    <div v-for="source in message.sources" :key="source.id || source.title" class="source-item">
+                      <strong>{{ source.title || '未命名片段' }}</strong>
+                      <span v-if="source.source">（{{ source.source }}）</span>
+                      <p>{{ source.snippet }}</p>
+                    </div>
+                  </div>
+                  <div class="meta">
+                    <span>{{ message.timeText }}</span>
+                    <span v-if="message.mode">· {{ message.mode }}</span>
+                    <span v-if="message.model">· {{ message.model }}</span>
+                  </div>
+                </div>
+              </div>
+              <div v-if="sending" class="typing-row">
+                <span />
+                <span />
+                <span />
+              </div>
             </template>
-          </el-input>
-          <el-button type="primary" @click="sendMessage" class="send-button">
-            <i class="el-icon-s-promotion"></i> 发送
-          </el-button>
-        </div>
-        <div class="input-tips">
-          Ctrl+Enter 发送
-        </div>
-      </div>
+            <div v-else class="empty-hint">还没有历史对话，先从左侧快捷提问开始吧。</div>
+          </div>
 
-      <!-- 设置面板 -->
-      <el-drawer
-        v-model="settingsVisible"
-        title="AI助手设置"
-        direction="rtl"
-        size="300px"
-      >
-        <div class="settings-content">
-          <div class="setting-item">
-            <span class="setting-label">AI响应速度</span>
-            <el-slider v-model="settings.responseSpeed" :min="1" :max="10" :step="1"></el-slider>
-          </div>
-          <div class="setting-item">
-            <span class="setting-label">显示打字效果</span>
-            <el-switch v-model="settings.showTypingEffect"></el-switch>
-          </div>
-          <div class="setting-item">
-            <span class="setting-label">保存聊天记录</span>
-            <el-switch v-model="settings.saveChatHistory"></el-switch>
+          <div class="input-row">
+            <el-input
+              v-model="inputMessage"
+              type="textarea"
+              :rows="3"
+              resize="none"
+              placeholder="输入你的问题，例如：下一步应该如何定位漏洞点？"
+              @keydown.enter.exact.prevent="sendMessage()"
+            />
+            <el-button type="primary" class="send-btn" :loading="sending" @click="sendMessage()">发送</el-button>
           </div>
         </div>
-      </el-drawer>
+      </section>
     </div>
   </Layout>
 </template>
 
 <script setup>
-import { ref, onMounted, nextTick } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import Layout from './Layout.vue'
+import { aiApi } from '../../api/ai'
 
-// 设置面板可见性
-const settingsVisible = ref(false)
+const route = useRoute()
 
-// 聊天消息
-const messages = ref([])
-
-// 输入消息
 const inputMessage = ref('')
+const sending = ref(false)
+const historyLoading = ref(false)
+const statusLoading = ref(false)
+const reindexing = ref(false)
+const messages = ref([])
+const status = ref(null)
+const chatContainer = ref(null)
+const connectionState = ref('checking')
 
-// 常见问题
-const commonQuestions = [
-  '什么是XSS攻击?',
-  '如何防范SQL注入?',
-  '什么是CSRF攻击?',
-  '适合初学者的安全工具?',
-  '密码学基础有哪些?',
-  '如何进行安全代码审计?'
+const quickQuestions = [
+  '这个实验最可能的入口点在哪里？',
+  '我卡在参数构造阶段，下一步怎么排查？',
+  '请给我一个不直接泄露答案的解题思路。',
+  '如何验证漏洞利用是否成功？',
+  '这个报错通常意味着什么问题？'
 ]
 
-// AI助手设置
-const settings = ref({
-  responseSpeed: 5,
-  showTypingEffect: true,
-  saveChatHistory: true
+const connectionText = computed(() => {
+  if (connectionState.value === 'online') return '连接正常，可以直接提问'
+  if (connectionState.value === 'offline') return '连接异常，请检查后端和模型配置'
+  return '正在检测连接状态'
 })
 
-// 聊天记录滚动到底部
-const chatHistory = ref(null)
-const scrollToBottom = () => {
+const experimentId = computed(() => {
+  const fromQuery = Number.parseInt(route.query.experiment_id || route.query.experimentId, 10)
+  return Number.isFinite(fromQuery) && fromQuery > 0 ? fromQuery : null
+})
+
+const currentRole = computed(() => {
+  try {
+    const userInfo = JSON.parse(sessionStorage.getItem('userInfo') || '{}')
+    return userInfo?.role || ''
+  } catch {
+    return ''
+  }
+})
+
+const canReindex = computed(() => {
+  if (status.value?.canReindex) return true
+  return currentRole.value === 'teacher' || currentRole.value === 'admin'
+})
+
+function formatTime(value = null) {
+  const date = value ? new Date(value) : new Date()
+  const hh = String(date.getHours()).padStart(2, '0')
+  const mm = String(date.getMinutes()).padStart(2, '0')
+  return `${hh}:${mm}`
+}
+
+function parseErrorMessage(error, fallback) {
+  if (error?.code === 'ECONNABORTED') return 'AI 响应超时，请稍后重试'
+  if (error?.response?.data?.message) return error.response.data.message
+  if (error?.request) return '无法连接后端服务，请确认后端服务已启动'
+  return fallback
+}
+
+function pushMessage(payload) {
+  messages.value.push({
+    localId: `${Date.now()}_${Math.random().toString(16).slice(2)}`,
+    role: payload.role,
+    text: payload.text,
+    timeText: payload.timeText || formatTime(),
+    mode: payload.mode || '',
+    model: payload.model || '',
+    sources: Array.isArray(payload.sources) ? payload.sources : []
+  })
+}
+
+function scrollToBottom() {
   nextTick(() => {
-    if (chatHistory.value) {
-      chatHistory.value.scrollTop = chatHistory.value.scrollHeight
+    if (chatContainer.value) {
+      chatContainer.value.scrollTop = chatContainer.value.scrollHeight
     }
   })
 }
 
-// 显示设置
-const showSettings = () => {
-  settingsVisible.value = true
-}
-
-// 发送消息
-const sendMessage = () => {
-  if (!inputMessage.value.trim()) return
-
-  // 添加用户消息
-  messages.value.push({
-    text: inputMessage.value,
-    isUser: true
-  })
-
-  // 清空输入框
-  const message = inputMessage.value
-  inputMessage.value = ''
-
-  // 滚动到底部
-  scrollToBottom()
-
-  // 模拟AI回复
-  setTimeout(() => {
-    messages.value.push({
-      text: `这是AI对"${message}"的回复。\n\n在实际应用中，这里会调用真实的AI服务API来获取回复内容。`,
-      isUser: false
-    })
-    scrollToBottom()
-  }, 1000)
-}
-
-// 快速提问
-const askQuestion = (question) => {
-  inputMessage.value = question
-  sendMessage()
-}
-
-// 页面加载时初始化
-onMounted(() => {
-  // 可以从本地存储加载聊天记录
-  if (settings.value.saveChatHistory) {
-    const savedMessages = localStorage.getItem('aiChatHistory')
-    if (savedMessages) {
-      messages.value = JSON.parse(savedMessages)
-      scrollToBottom()
+function hydrateHistory(rows) {
+  const ordered = [...rows].reverse()
+  const hydrated = []
+  for (const row of ordered) {
+    const timeText = formatTime(row.create_time)
+    if (row.question) {
+      hydrated.push({
+        localId: `q_${row.id}`,
+        role: 'user',
+        text: row.question,
+        timeText
+      })
+    }
+    if (row.answer) {
+      hydrated.push({
+        localId: `a_${row.id}`,
+        role: 'assistant',
+        text: row.answer,
+        timeText
+      })
     }
   }
+  messages.value = hydrated
+}
+
+async function loadStatus() {
+  statusLoading.value = true
+  connectionState.value = 'checking'
+  try {
+    const payload = await aiApi.getStatus()
+    status.value = payload?.data || null
+    connectionState.value = 'online'
+  } catch (error) {
+    connectionState.value = 'offline'
+    status.value = null
+    ElMessage.error(parseErrorMessage(error, '获取 AI 状态失败'))
+  } finally {
+    statusLoading.value = false
+  }
+}
+
+async function loadHistory() {
+  historyLoading.value = true
+  try {
+    const payload = await aiApi.getHistory(40)
+    hydrateHistory(payload?.data || [])
+    scrollToBottom()
+  } catch {
+    messages.value = []
+  } finally {
+    historyLoading.value = false
+  }
+}
+
+async function handleReindex() {
+  reindexing.value = true
+  try {
+    const payload = await aiApi.rebuildIndex()
+    ElMessage.success(payload?.message || '索引重建完成')
+    await loadStatus()
+  } catch (error) {
+    ElMessage.error(parseErrorMessage(error, '索引重建失败'))
+  } finally {
+    reindexing.value = false
+  }
+}
+
+async function sendMessage(questionOverride = '') {
+  const question = String(questionOverride || inputMessage.value).trim()
+  if (!question || sending.value) return
+
+  pushMessage({ role: 'user', text: question })
+  inputMessage.value = ''
+  scrollToBottom()
+
+  sending.value = true
+  try {
+    const payload = await aiApi.chat({
+      question,
+      experiment_id: experimentId.value || undefined
+    })
+    const data = payload?.data || {}
+    pushMessage({
+      role: 'assistant',
+      text: data.answer || '未获得有效回复。',
+      mode: data.mode || '',
+      model: data.model || '',
+      sources: data.sources || []
+    })
+    connectionState.value = 'online'
+    scrollToBottom()
+  } catch (error) {
+    connectionState.value = 'offline'
+    ElMessage.error(parseErrorMessage(error, 'AI 对话失败'))
+    pushMessage({
+      role: 'assistant',
+      text: '本次对话失败，请稍后重试。若持续失败，请先检查后端服务与模型配置。'
+    })
+    scrollToBottom()
+  } finally {
+    sending.value = false
+  }
+}
+
+onMounted(async () => {
+  await Promise.all([loadStatus(), loadHistory()])
 })
 </script>
 
 <style scoped>
-.ai-helper-container {
-  min-height: 100%;
-  background: var(--gradient-primary);
-  color: var(--text-primary);
-  display: flex;
-  flex-direction: column;
+.ai-helper-page {
+  display: grid;
+  gap: 14px;
 }
 
-/* AI助手头部 */
-.ai-header {
+.hero-panel {
+  border-radius: 20px;
+  padding: 22px;
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  padding: 1rem 2rem;
-  background: rgba(15, 23, 42, 0.8);
-  border-bottom: 1px solid var(--border-color);
-}
-
-.ai-logo {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.ai-logo i {
-  font-size: 1.5rem;
-  color: var(--primary-color);
-}
-
-.logo-text {
-  font-size: 1.2rem;
-  font-weight: 700;
-}
-
-/* AI助手内容 */
-.ai-content {
-  flex: 1;
-  padding: 2rem;
-  overflow-y: auto;
-}
-
-.ai-intro {
-  text-align: center;
-  margin-bottom: 2rem;
-}
-
-.ai-avatar {
-  width: 80px;
-  height: 80px;
-  background: rgba(64, 158, 255, 0.1);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 2rem;
-  color: var(--primary-color);
-  margin: 0 auto 1.5rem;
-}
-
-.ai-title {
-  font-size: 1.8rem;
-  font-weight: 600;
-  margin-bottom: 1rem;
-}
-
-.ai-description {
-  color: var(--text-secondary);
-  max-width: 600px;
-  margin: 0 auto;
-  line-height: 1.6;
-}
-
-/* 常见问题 */
-.quick-questions {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 1rem;
-  margin-bottom: 2rem;
-}
-
-.quick-questions .el-button {
-  justify-content: flex-start;
-  background: rgba(15, 23, 42, 0.6);
-  border: 1px solid var(--border-color);
-  color: var(--text-secondary);
-}
-
-.quick-questions .el-button:hover {
-  background: rgba(64, 158, 255, 0.1);
-  border-color: var(--primary-color);
-  color: var(--text-primary);
-}
-
-/* 聊天记录 */
-.chat-history {
-  flex: 1;
-  overflow-y: auto;
-  max-height: 400px;
-  margin-bottom: 2rem;
-}
-
-.message-item {
-  display: flex;
+  gap: 16px;
   align-items: flex-start;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
+  background:
+    radial-gradient(circle at 16% -20%, rgba(96, 165, 250, 0.38), rgba(30, 64, 175, 0.02) 50%),
+    linear-gradient(180deg, rgba(6, 18, 48, 0.96), rgba(10, 25, 59, 0.95));
+  border: 1px solid rgba(96, 165, 250, 0.36);
+  box-shadow: 0 20px 46px rgba(7, 16, 36, 0.45);
 }
 
-.message-avatar {
+.hero-copy h1 {
+  margin: 8px 0 10px;
+  font-size: clamp(24px, 2.8vw, 32px);
+  color: #eff6ff;
+}
+
+.hero-copy p {
+  margin: 0;
+  color: #bfdbfe;
+  max-width: 680px;
+}
+
+.hero-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  color: #dbeafe;
+  border: 1px solid rgba(125, 211, 252, 0.45);
+  background: rgba(30, 64, 175, 0.32);
+}
+
+.connect-row {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #dbeafe;
+  font-size: 14px;
+}
+
+.status-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.status-dot.online {
+  background: #22c55e;
+}
+
+.status-dot.offline {
+  background: #ef4444;
+}
+
+.status-dot.checking {
+  background: #f59e0b;
+}
+
+.hero-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.action-btn {
+  border-radius: 12px;
+  min-width: 110px;
+}
+
+.ghost-btn {
+  background: rgba(17, 35, 74, 0.75);
+  border: 1px solid rgba(96, 165, 250, 0.42);
+  color: #dbeafe;
+}
+
+.ghost-btn:hover {
+  border-color: rgba(125, 211, 252, 0.6);
+  color: #e0f2fe;
+}
+
+.solid-btn {
+  border: none;
+  background: linear-gradient(145deg, #2563eb, #1d4ed8);
+}
+
+.status-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.status-card {
+  border-radius: 16px;
+  padding: 14px;
+  border: 1px solid rgba(96, 165, 250, 0.28);
+  background: linear-gradient(180deg, rgba(7, 21, 55, 0.95), rgba(8, 24, 61, 0.92));
+}
+
+.card-label {
+  font-size: 12px;
+  color: #93c5fd;
+}
+
+.card-value {
+  margin-top: 8px;
+  font-size: 28px;
+  line-height: 1;
+  font-weight: 700;
+  color: #eff6ff;
+}
+
+.card-desc {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.context-panel :deep(.el-alert) {
+  border-radius: 14px;
+  border: 1px solid rgba(125, 211, 252, 0.32);
+  background: rgba(10, 28, 67, 0.9);
+  color: #dbeafe;
+}
+
+.workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.guide-panel {
+  border-radius: 16px;
+  padding: 16px;
+  border: 1px solid rgba(96, 165, 250, 0.26);
+  background: linear-gradient(180deg, rgba(8, 23, 57, 0.95), rgba(8, 24, 61, 0.9));
+}
+
+.guide-panel h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  color: #e0f2fe;
+}
+
+.quick-list {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.quick-item {
+  border: 1px solid rgba(125, 211, 252, 0.3);
+  background: rgba(18, 45, 98, 0.58);
+  color: #dbeafe;
+  border-radius: 10px;
+  text-align: left;
+  padding: 10px 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.quick-item:hover {
+  transform: translateY(-1px);
+  border-color: rgba(125, 211, 252, 0.62);
+  color: #e0f2fe;
+}
+
+.tips-list {
+  margin: 0;
+  padding-left: 18px;
+  color: #cbd5e1;
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.chat-panel {
+  border-radius: 16px;
+  border: 1px solid rgba(96, 165, 250, 0.3);
+  background: linear-gradient(180deg, rgba(6, 20, 50, 0.96), rgba(8, 23, 56, 0.94));
+  box-shadow: 0 14px 32px rgba(5, 13, 30, 0.35);
+  padding: 14px;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 12px;
+}
+
+.chat-list {
+  min-height: 340px;
+  max-height: 58vh;
+  overflow: auto;
+  display: grid;
+  gap: 10px;
+  padding-right: 2px;
+}
+
+.chat-item {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  gap: 10px;
+  align-items: start;
+}
+
+.avatar {
   width: 36px;
   height: 36px;
-  border-radius: 50%;
+  border-radius: 12px;
+  border: 1px solid rgba(125, 211, 252, 0.35);
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
+  font-size: 12px;
+  color: #dbeafe;
+  background: rgba(8, 24, 58, 0.9);
 }
 
-.user-message .message-avatar {
-  background: rgba(64, 158, 255, 0.1);
-  color: var(--primary-color);
+.bubble {
+  border-radius: 14px;
+  border: 1px solid rgba(96, 165, 250, 0.22);
+  background: rgba(9, 24, 56, 0.84);
+  padding: 10px 12px;
 }
 
-.ai-message .message-avatar {
-  background: rgba(103, 194, 58, 0.1);
-  color: #67c23a;
+.from-user .bubble {
+  border-color: rgba(125, 211, 252, 0.56);
+  background: linear-gradient(145deg, rgba(15, 47, 108, 0.84), rgba(30, 64, 175, 0.45));
 }
 
-.message-content {
-  flex: 1;
+.content {
+  white-space: pre-wrap;
+  line-height: 1.65;
+  color: #e2e8f0;
 }
 
-.message-text {
-  background: rgba(15, 23, 42, 0.6);
-  padding: 1rem;
-  border-radius: 12px;
-  border: 1px solid var(--border-color);
-  line-height: 1.6;
-}
-
-/* 输入区域 */
-.input-section {
-  padding: 2rem;
-  border-top: 1px solid var(--border-color);
-  background: rgba(15, 23, 42, 0.8);
-}
-
-.input-container {
+.meta {
+  margin-top: 8px;
+  color: #93c5fd;
+  font-size: 12px;
   display: flex;
-  gap: 1rem;
-  margin-bottom: 0.5rem;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
-.chat-input {
-  flex: 1;
+.sources {
+  margin-top: 10px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.36);
+  padding-top: 8px;
 }
 
-.send-button {
-  flex-shrink: 0;
+.sources-title {
+  font-size: 12px;
+  color: #bae6fd;
+  margin-bottom: 4px;
 }
 
-.input-tips {
-  text-align: right;
-  color: var(--text-secondary);
-  font-size: 0.8rem;
+.source-item {
+  font-size: 12px;
+  color: #cbd5e1;
+  margin-bottom: 6px;
 }
 
-/* 设置面板 */
-.settings-content {
-  padding: 1rem;
+.source-item p {
+  margin: 4px 0 0;
+  color: #93c5fd;
 }
 
-.setting-item {
-  margin-bottom: 2rem;
+.typing-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 0 46px;
 }
 
-.setting-label {
-  display: block;
-  margin-bottom: 0.5rem;
-  color: var(--text-primary);
+.typing-row span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #60a5fa;
+  animation: pulse 1.1s infinite ease-in-out;
 }
 
-/* 响应式设计 */
+.typing-row span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.typing-row span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.input-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+}
+
+.send-btn {
+  border-radius: 12px;
+  min-width: 88px;
+  background: linear-gradient(145deg, #2563eb, #1d4ed8);
+  border: none;
+}
+
+.empty-hint {
+  color: #9fb4d6;
+  text-align: center;
+  padding: 20px 12px;
+}
+
+.chat-panel :deep(.el-input__wrapper),
+.chat-panel :deep(.el-textarea__inner) {
+  background: rgba(7, 20, 49, 0.88);
+  box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.28) inset;
+  color: #dbeafe;
+  border-radius: 12px;
+}
+
+@keyframes pulse {
+  0%,
+  80%,
+  100% {
+    transform: scale(0.8);
+    opacity: 0.45;
+  }
+  40% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@media (max-width: 1100px) {
+  .status-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .workspace-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 768px) {
-  .ai-content {
-    padding: 1rem;
+  .hero-panel {
+    flex-direction: column;
   }
 
-  .ai-title {
-    font-size: 1.5rem;
-  }
-
-  .quick-questions {
+  .status-grid {
     grid-template-columns: 1fr;
   }
 
-  .input-section {
-    padding: 1rem;
-  }
-
-  .input-container {
-    flex-direction: column;
+  .input-row {
+    grid-template-columns: 1fr;
   }
 }
 </style>

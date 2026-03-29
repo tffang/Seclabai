@@ -220,6 +220,26 @@ v0.2 (Core Features Implemented)
 
 ---
 
+# One-Click Start (Windows)
+
+From repository root:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\start-seclab.ps1
+```
+
+Or double-click:
+
+```text
+start-seclab.bat
+```
+
+Details and stability rules:
+
+- `seclab-ai-platform/ONE_CLICK_START.md`
+
+---
+
 # License
 
 This project is for educational and research purposes.

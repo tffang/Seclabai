@@ -1,10 +1,13 @@
-<template>
+﻿<template>
   <div class="admin-layout">
-    <!-- 顶部导航栏 -->
     <header class="top-nav">
       <div class="nav-left">
-        <h1 class="logo">Sec Lab <span class="admin-badge">管理端</span></h1>
+        <div class="logo-group" @click="router.push('/admin/dashboard')">
+          <h1 class="logo">Sec Lab</h1>
+          <span class="admin-badge">管理端</span>
+        </div>
       </div>
+
       <div class="nav-center">
         <el-menu
           :default-active="activeNav"
@@ -16,6 +19,16 @@
           :router="true"
           :ellipsis="false"
         >
+          <el-menu-item index="/admin/dashboard">
+            <template #title>
+              <span class="menu-text">概览</span>
+            </template>
+          </el-menu-item>
+          <el-menu-item index="/admin/students">
+            <template #title>
+              <span class="menu-text">学生管理</span>
+            </template>
+          </el-menu-item>
           <el-menu-item index="/admin/courses">
             <template #title>
               <span class="menu-text">课程管理</span>
@@ -26,51 +39,48 @@
               <span class="menu-text">实验管理</span>
             </template>
           </el-menu-item>
-          <el-menu-item index="/admin/students">
-            <template #title>
-              <span class="menu-text">学生管理</span>
-            </template>
-          </el-menu-item>
-          <el-menu-item index="/admin/classes">
-            <template #title>
-              <span class="menu-text">班级管理</span>
-            </template>
-          </el-menu-item>
         </el-menu>
       </div>
+
       <div class="nav-right">
-        <el-button link icon="el-icon-user" @click="$router.push('/admin/profile')">
-          管理员中心
-        </el-button>
-        <el-button link icon="el-icon-switch-button" @click="logout">
-          退出登录
-        </el-button>
+        <el-button link @click="router.push('/admin/profile')">管理员中心</el-button>
+        <el-button link @click="logout">退出登录</el-button>
       </div>
     </header>
 
-    <!-- 主内容区 -->
     <main class="main-content">
-      <slot></slot>
+      <RouterView />
     </main>
   </div>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed } from 'vue'
+import { ElMessage } from 'element-plus'
+import { RouterView, useRoute, useRouter } from 'vue-router'
 
 const route = useRoute()
 const router = useRouter()
 
-// 计算当前激活的导航项
 const activeNav = computed(() => {
-  return route.path
+  if (route.path.startsWith('/admin/students')) {
+    return '/admin/students'
+  }
+  if (route.path.startsWith('/admin/courses')) {
+    return '/admin/courses'
+  }
+  if (route.path.startsWith('/admin/experiments')) {
+    return '/admin/experiments'
+  }
+  return '/admin/dashboard'
 })
 
-// 退出登录
 const logout = () => {
-  // TODO: 实现退出登录逻辑
-  router.push('/')
+  sessionStorage.removeItem('userInfo')
+  sessionStorage.removeItem('token')
+  sessionStorage.removeItem('isLoggedIn')
+  ElMessage.success('已退出登录')
+  router.push('/login')
 }
 </script>
 
@@ -94,6 +104,13 @@ const logout = () => {
   box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
 }
 
+.logo-group {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  cursor: pointer;
+}
+
 .logo {
   font-size: 1.5rem;
   font-weight: 700;
@@ -102,18 +119,15 @@ const logout = () => {
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
 }
 
 .admin-badge {
-  background: rgba(64, 158, 255, 0.2);
-  color: var(--primary-color);
-  font-size: 0.7rem;
-  padding: 0.2rem 0.5rem;
-  border-radius: 4px;
-  border: 1px solid var(--primary-color);
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  border: 1px solid rgba(64, 158, 255, 0.55);
+  color: #dbeafe;
+  font-size: 0.75rem;
+  background: rgba(59, 130, 246, 0.16);
 }
 
 .nav-center {
@@ -132,7 +146,7 @@ const logout = () => {
 
 .nav-right {
   display: flex;
-  gap: 1rem;
+  gap: 0.8rem;
 }
 
 .nav-right .el-button {
@@ -148,7 +162,6 @@ const logout = () => {
   margin: 0 auto;
 }
 
-/* 响应式设计 */
 @media (max-width: 768px) {
   .top-nav {
     padding: 0.8rem 1rem;
@@ -187,9 +200,10 @@ const logout = () => {
   .menu-text {
     font-size: 0.8rem;
   }
-  
+
   .el-menu-item {
     padding: 0 8px !important;
   }
 }
 </style>
+

@@ -4,4 +4,4 @@ services:
   web:
     build: .
     ports:
-      - "8109:80"
+      - "${LAB_HOST_PORT:-8109}:80"

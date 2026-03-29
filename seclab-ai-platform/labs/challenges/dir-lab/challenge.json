@@ -2,18 +2,18 @@
   "version": "1.0",
   "labKey": "web-dirlab-001",
   "slug": "dir-lab",
-  "status": "draft",
-  "title": "目录访问漏洞靶场（待补齐）",
+  "status": "active",
+  "title": "目录遍历漏洞（进阶）",
   "category": "web",
   "vulnerabilityType": "directory-traversal",
-  "difficulty": "easy",
-  "score": 100,
-  "description": "该题目当前仅有数据库初始化脚本，尚未补齐 Dockerfile、compose 与 web 业务代码。",
+  "difficulty": "medium",
+  "score": 120,
+  "description": "通过文件读取参数触发目录穿越，读取敏感文件并定位 Flag。",
   "entry": {
     "type": "web",
     "service": "web",
-    "urlPath": "/",
-    "hostPort": 0,
+    "urlPath": "/index.php",
+    "hostPort": 8110,
     "containerPort": 80
   },
   "runtime": {
@@ -24,21 +24,20 @@
     "cooldownSeconds": 120,
     "autoStopMinutes": 60
   },
-  "database": {
-    "initSql": "init.sql"
-  },
-  "flags": [],
-  "hints": [
-    "先补齐容器文件，再设置具体题面与 Flag"
+  "flags": [
+    {
+      "value": "flag{dir_traversal_master_2026}",
+      "caseSensitive": true
+    }
   ],
-  "missingFiles": [
-    "docker-compose.yml",
-    "Dockerfile",
-    "web/index.php"
+  "hints": [
+    "观察 file 参数是否存在路径拼接与目录限制。",
+    "尝试使用 ../ 访问 web 根目录以外的文件。",
+    "定位并读取包含 flag 的敏感文件。"
   ],
   "tags": [
     "web",
-    "draft"
+    "directory-traversal",
+    "ctf"
   ]
 }
-

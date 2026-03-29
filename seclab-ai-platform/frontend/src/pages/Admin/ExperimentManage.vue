@@ -1,610 +1,559 @@
 <template>
-  <Layout>
-    <div class="experiment-manage-container">
-      <!-- 页面标题 -->
-      <div class="page-header">
+  <div class="experiment-manage-container" v-loading="loading">
+    <div class="page-header">
+      <div>
         <h1 class="page-title">实验管理</h1>
-        <p class="page-subtitle">管理平台上的所有网络安全实验</p>
+        <p class="page-subtitle">这里直接读取数据库中的真实实验记录，目前已能展示你本地已有的 14 个实验。</p>
       </div>
+      <el-button type="primary" @click="handleAddExperiment">新增实验</el-button>
+    </div>
 
-      <!-- 操作区域 -->
-      <div class="operation-area">
-        <div class="search-filter">
-          <el-input
-            v-model="searchKeyword"
-            placeholder="搜索实验名称或描述"
-            prefix-icon="el-icon-search"
-            size="default"
-            style="width: 300px; margin-right: 15px;"
-            @keyup.enter="handleSearch"
-          ></el-input>
-          <el-select
-            v-model="filterStatus"
-            placeholder="筛选状态"
-            size="default"
-            style="width: 150px; margin-right: 15px;"
-            @change="handleFilter"
-          >
-            <el-option label="全部" value=""></el-option>
-            <el-option label="已发布" value="published"></el-option>
-            <el-option label="草稿" value="draft"></el-option>
-            <el-option label="已下架" value="unpublished"></el-option>
-          </el-select>
-          <el-select
-            v-model="filterDifficulty"
-            placeholder="筛选难度"
-            size="default"
-            style="width: 150px; margin-right: 15px;"
-            @change="handleFilter"
-          >
-            <el-option label="全部" value=""></el-option>
-            <el-option label="简单" value="简单"></el-option>
-            <el-option label="中等" value="中等"></el-option>
-            <el-option label="困难" value="困难"></el-option>
-          </el-select>
-          <el-button type="primary" @click="handleSearch">
-            <i class="el-icon-search"></i> 搜索
-          </el-button>
-          <el-button @click="resetSearch">
-            <i class="el-icon-refresh"></i> 重置
-          </el-button>
-        </div>
-        <div class="action-buttons">
-          <el-button type="success" @click="handleAddExperiment">
-            <i class="el-icon-plus"></i> 添加实验
-          </el-button>
-        </div>
-      </div>
-
-      <!-- 实验列表 -->
-      <div class="experiment-list">
-        <el-table
-          :data="experiments"
-          stripe
-          border
-          style="width: 100%"
-          :default-sort="{ prop: 'createTime', order: 'descending' }"
+    <div class="operation-area">
+      <div class="search-filter">
+        <el-input
+          v-model="searchKeyword"
+          placeholder="搜索实验标题、Lab Key 或描述"
+          clearable
+          @keyup.enter="handleSearch"
+        />
+        <el-select
+          v-model="filterCourseId"
+          clearable
+          placeholder="按课程筛选"
+          @change="handleSearch"
         >
-          <el-table-column prop="id" label="实验ID" width="80" align="center"></el-table-column>
-          <el-table-column prop="name" label="实验名称" min-width="200"></el-table-column>
-          <el-table-column prop="description" label="实验描述" min-width="250"></el-table-column>
-          <el-table-column prop="courseName" label="所属课程" width="150" align="center"></el-table-column>
-          <el-table-column prop="difficulty" label="实验难度" width="100" align="center">
-            <template #default="scope">
-              <el-tag :type="getDifficultyColor(scope.row.difficulty)">
-                {{ scope.row.difficulty }}
-              </el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column prop="type" label="实验类型" width="120" align="center">
-            <template #default="scope">
-              <el-tag type="info">
-                {{ scope.row.type }}
-              </el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column prop="status" label="实验状态" width="100" align="center">
-            <template #default="scope">
-              <el-tag :type="getStatusColor(scope.row.status)">
-                {{ getStatusText(scope.row.status) }}
-              </el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column prop="passCount" label="通过人数" width="100" align="center"></el-table-column>
-          <el-table-column prop="totalCount" label="参与人数" width="100" align="center"></el-table-column>
-          <el-table-column prop="passRate" label="通过率" width="100" align="center">
-            <template #default="scope">
-              {{ (scope.row.passRate * 100).toFixed(1) }}%
-            </template>
-          </el-table-column>
-          <el-table-column prop="createTime" label="创建时间" width="160" align="center"></el-table-column>
-          <el-table-column label="操作" width="200" align="center" fixed="right">
-            <template #default="scope">
-              <el-button type="primary" size="small" @click="handleViewExperiment(scope.row)">
-                <i class="el-icon-view"></i> 查看
-              </el-button>
-              <el-button type="warning" size="small" @click="handleEditExperiment(scope.row)">
-                <i class="el-icon-edit"></i> 编辑
-              </el-button>
-              <el-button type="danger" size="small" @click="handleDeleteExperiment(scope.row)">
-                <i class="el-icon-delete"></i> 删除
-              </el-button>
-            </template>
-          </el-table-column>
-        </el-table>
+          <el-option label="全部课程" value="" />
+          <el-option
+            v-for="course in courses"
+            :key="course.id"
+            :label="course.title"
+            :value="course.id"
+          />
+        </el-select>
+        <el-select
+          v-model="filterDifficulty"
+          clearable
+          placeholder="按难度筛选"
+          @change="handleSearch"
+        >
+          <el-option label="全部难度" value="" />
+          <el-option label="简单" value="easy" />
+          <el-option label="中等" value="medium" />
+          <el-option label="困难" value="hard" />
+        </el-select>
+        <el-select
+          v-model="filterStatus"
+          clearable
+          placeholder="按状态筛选"
+          @change="handleSearch"
+        >
+          <el-option label="全部状态" value="" />
+          <el-option label="已发布" value="published" />
+          <el-option label="草稿" value="draft" />
+          <el-option label="手动" value="manual" />
+        </el-select>
+        <el-button type="primary" @click="handleSearch">搜索</el-button>
+        <el-button @click="resetSearch">重置</el-button>
       </div>
+    </div>
 
-      <!-- 分页 -->
-      <div class="pagination">
-        <el-pagination
-          @size-change="handleSizeChange"
-          @current-change="handleCurrentChange"
-          :current-page="currentPage"
-          :page-sizes="[10, 20, 50, 100]"
-          :page-size="pageSize"
-          layout="total, sizes, prev, pager, next, jumper"
-          :total="totalExperiments"
-        ></el-pagination>
-      </div>
+    <div class="experiment-list">
+      <el-table :data="pagedExperiments" stripe border style="width: 100%">
+        <el-table-column prop="id" label="ID" width="80" align="center" />
+        <el-table-column prop="title" label="实验名称" min-width="180" />
+        <el-table-column prop="lab_key" label="Lab Key" min-width="180" />
+        <el-table-column label="所属课程" width="180" align="center">
+          <template #default="{ row }">
+            {{ row.course_title || '-' }}
+          </template>
+        </el-table-column>
+        <el-table-column label="难度" width="100" align="center">
+          <template #default="{ row }">
+            <el-tag :type="getDifficultyTagType(row.difficulty)">
+              {{ getDifficultyLabel(row.difficulty) }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="110" align="center">
+          <template #default="{ row }">
+            <el-tag :type="getStatusTagType(row.lab_status)">
+              {{ getStatusLabel(row.lab_status) }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="score" label="分值" width="90" align="center" />
+        <el-table-column label="入口端口" width="100" align="center">
+          <template #default="{ row }">
+            {{ row.host_port ?? '-' }}
+          </template>
+        </el-table-column>
+        <el-table-column label="Manifest" min-width="220">
+          <template #default="{ row }">
+            <span class="path-text">{{ row.manifest_path || '-' }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="创建时间" width="180" align="center">
+          <template #default="{ row }">
+            {{ formatDateTime(row.create_time) }}
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="160" align="center" fixed="right">
+          <template #default="{ row }">
+            <el-button type="primary" link @click="handleEditExperiment(row)">编辑</el-button>
+            <el-button type="danger" link @click="handleDeleteExperiment(row)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+    </div>
 
-      <!-- 添加/编辑实验对话框 -->
-      <el-dialog
-        :title="dialogTitle"
-        :visible.sync="dialogVisible"
-        width="60%"
-        :close-on-click-modal="false"
+    <div class="pagination">
+      <el-pagination
+        :current-page="currentPage"
+        :page-size="pageSize"
+        :page-sizes="[10, 20, 50, 100]"
+        layout="total, sizes, prev, pager, next, jumper"
+        :total="totalExperiments"
+        @size-change="handleSizeChange"
+        @current-change="handleCurrentChange"
+      />
+    </div>
+
+    <el-dialog
+      v-model="dialogVisible"
+      :title="isEditMode ? '编辑实验' : '新增实验'"
+      width="720px"
+      destroy-on-close
+    >
+      <el-form
+        ref="experimentFormRef"
+        :model="experimentForm"
+        :rules="experimentRules"
+        label-width="96px"
       >
-        <el-form :model="experimentForm" :rules="experimentRules" ref="experimentFormRef" label-width="120px">
-          <el-form-item label="实验名称" prop="name">
-            <el-input v-model="experimentForm.name" placeholder="请输入实验名称" maxlength="100" show-word-limit></el-input>
+        <div class="form-grid">
+          <el-form-item label="实验名称" prop="title">
+            <el-input v-model="experimentForm.title" maxlength="100" show-word-limit />
           </el-form-item>
-          <el-form-item label="实验描述" prop="description">
-            <el-input
-              v-model="experimentForm.description"
-              placeholder="请输入实验描述"
-              type="textarea"
-              rows="3"
-              maxlength="500"
-              show-word-limit
-            ></el-input>
+          <el-form-item label="Lab Key" prop="labKey">
+            <el-input v-model="experimentForm.labKey" maxlength="64" show-word-limit />
           </el-form-item>
-          <el-form-item label="所属课程" prop="courseId">
-            <el-select v-model="experimentForm.courseId" placeholder="请选择所属课程">
+          <el-form-item label="所属课程">
+            <el-select v-model="experimentForm.courseId" clearable placeholder="未关联课程">
               <el-option
                 v-for="course in courses"
                 :key="course.id"
-                :label="course.name"
+                :label="course.title"
                 :value="course.id"
-              ></el-option>
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="实验状态" prop="labStatus">
+            <el-select v-model="experimentForm.labStatus">
+              <el-option label="已发布" value="published" />
+              <el-option label="草稿" value="draft" />
+              <el-option label="手动" value="manual" />
             </el-select>
           </el-form-item>
           <el-form-item label="实验难度" prop="difficulty">
-            <el-select v-model="experimentForm.difficulty" placeholder="请选择实验难度">
-              <el-option label="简单" value="简单"></el-option>
-              <el-option label="中等" value="中等"></el-option>
-              <el-option label="困难" value="困难"></el-option>
+            <el-select v-model="experimentForm.difficulty">
+              <el-option label="简单" value="easy" />
+              <el-option label="中等" value="medium" />
+              <el-option label="困难" value="hard" />
             </el-select>
           </el-form-item>
-          <el-form-item label="实验类型" prop="type">
-            <el-select v-model="experimentForm.type" placeholder="请选择实验类型">
-              <el-option label="Web安全" value="Web安全"></el-option>
-              <el-option label="网络安全" value="网络安全"></el-option>
-              <el-option label="系统安全" value="系统安全"></el-option>
-              <el-option label="密码学" value="密码学"></el-option>
-            </el-select>
+          <el-form-item label="实验分值" prop="score">
+            <el-input-number v-model="experimentForm.score" :min="0" :max="1000" />
           </el-form-item>
-          <el-form-item label="实验状态" prop="status">
-            <el-radio-group v-model="experimentForm.status">
-              <el-radio label="published">已发布</el-radio>
-              <el-radio label="draft">草稿</el-radio>
-              <el-radio label="unpublished">已下架</el-radio>
-            </el-radio-group>
+          <el-form-item label="入口端口">
+            <el-input-number v-model="experimentForm.hostPort" :min="1" :max="65535" controls-position="right" />
           </el-form-item>
-          <el-form-item label="实验时长" prop="duration">
-            <el-input-number
-              v-model="experimentForm.duration"
-              :min="10"
-              :max="300"
-              :step="5"
-              placeholder="请输入实验时长（分钟）"
-              style="width: 100%;"
-            ></el-input-number>
+          <el-form-item label="入口路径">
+            <el-input v-model="experimentForm.entryPath" maxlength="255" />
           </el-form-item>
-        </el-form>
-        <span slot="footer" class="dialog-footer">
-          <el-button @click="dialogVisible = false">取消</el-button>
-          <el-button type="primary" @click="handleSubmit">确定</el-button>
-        </span>
-      </el-dialog>
-    </div>
-  </Layout>
+          <el-form-item label="Compose 路径">
+            <el-input v-model="experimentForm.composePath" maxlength="255" />
+          </el-form-item>
+          <el-form-item label="Manifest 路径">
+            <el-input v-model="experimentForm.manifestPath" maxlength="255" />
+          </el-form-item>
+          <el-form-item label="Flag">
+            <el-input v-model="experimentForm.flag" maxlength="100" />
+          </el-form-item>
+        </div>
+        <el-form-item label="实验描述">
+          <el-input
+            v-model="experimentForm.description"
+            type="textarea"
+            :rows="4"
+            maxlength="1000"
+            show-word-limit
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="submitting" @click="handleSubmit">
+          {{ isEditMode ? '保存修改' : '创建实验' }}
+        </el-button>
+      </template>
+    </el-dialog>
+  </div>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import Layout from './Layout.vue'
+import { listCourses } from '../../api/course'
+import { experimentApi } from '../../api/experiment'
 
-// 页面数据
-const searchKeyword = ref('')
-const filterStatus = ref('')
-const filterDifficulty = ref('')
+const loading = ref(false)
+const submitting = ref(false)
 const currentPage = ref(1)
 const pageSize = ref(10)
-const totalExperiments = ref(0)
+const searchKeyword = ref('')
+const filterCourseId = ref('')
+const filterDifficulty = ref('')
+const filterStatus = ref('')
 
-// 实验列表数据
 const experiments = ref([])
+const courses = ref([])
 
-// 课程列表（用于关联）
-const courses = ref([
-  { id: 1, name: '网络安全基础' },
-  { id: 2, name: 'Web安全渗透测试' },
-  { id: 3, name: '密码学原理与应用' },
-  { id: 4, name: '网络攻防实战' },
-  { id: 5, name: '移动应用安全' }
-])
-
-// 对话框数据
 const dialogVisible = ref(false)
-const dialogTitle = ref('添加实验')
-const experimentForm = ref({
-  id: '',
-  name: '',
-  description: '',
-  courseId: '',
-  courseName: '',
-  difficulty: '简单',
-  type: 'Web安全',
-  status: 'published',
-  duration: 60
-})
-
-// 表单验证规则
-const experimentRules = reactive({
-  name: [
-    { required: true, message: '请输入实验名称', trigger: 'blur' },
-    { min: 2, max: 100, message: '实验名称长度在 2 到 100 个字符', trigger: 'blur' }
-  ],
-  description: [
-    { required: true, message: '请输入实验描述', trigger: 'blur' },
-    { min: 10, max: 500, message: '实验描述长度在 10 到 500 个字符', trigger: 'blur' }
-  ],
-  courseId: [
-    { required: true, message: '请选择所属课程', trigger: 'change' }
-  ],
-  difficulty: [
-    { required: true, message: '请选择实验难度', trigger: 'change' }
-  ],
-  type: [
-    { required: true, message: '请选择实验类型', trigger: 'change' }
-  ],
-  status: [
-    { required: true, message: '请选择实验状态', trigger: 'change' }
-  ],
-  duration: [
-    { required: true, message: '请输入实验时长', trigger: 'change' }
-  ]
-})
-
-// 表单引用
+const isEditMode = ref(false)
 const experimentFormRef = ref()
 
-// 获取难度颜色
-const getDifficultyColor = (difficulty) => {
-  const colorMap = {
-    '简单': 'success',
-    '中等': 'warning',
-    '困难': 'danger'
+const createEmptyForm = () => ({
+  id: null,
+  title: '',
+  labKey: '',
+  description: '',
+  difficulty: 'easy',
+  labStatus: 'published',
+  score: 100,
+  courseId: '',
+  hostPort: null,
+  entryPath: '/',
+  composePath: '',
+  manifestPath: '',
+  flag: ''
+})
+
+const experimentForm = reactive(createEmptyForm())
+
+const experimentRules = {
+  title: [{ required: true, message: '请输入实验名称', trigger: 'blur' }],
+  labKey: [{ required: true, message: '请输入 Lab Key', trigger: 'blur' }],
+  difficulty: [{ required: true, message: '请选择实验难度', trigger: 'change' }],
+  labStatus: [{ required: true, message: '请选择实验状态', trigger: 'change' }]
+}
+
+const DIFFICULTY_LABEL_MAP = {
+  easy: '简单',
+  medium: '中等',
+  hard: '困难'
+}
+
+const STATUS_LABEL_MAP = {
+  published: '已发布',
+  draft: '草稿',
+  manual: '手动'
+}
+
+const formatDateTime = (value) => {
+  if (!value) {
+    return '-'
   }
-  return colorMap[difficulty] || 'info'
-}
 
-// 获取状态颜色
-const getStatusColor = (status) => {
-  const colorMap = {
-    'published': 'success',
-    'draft': 'warning',
-    'unpublished': 'info'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) {
+    return String(value)
   }
-  return colorMap[status] || 'info'
+
+  return new Intl.DateTimeFormat('zh-CN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit'
+  }).format(date)
 }
 
-// 获取状态文本
-const getStatusText = (status) => {
-  const textMap = {
-    'published': '已发布',
-    'draft': '草稿',
-    'unpublished': '已下架'
+const getDifficultyLabel = (difficulty) => DIFFICULTY_LABEL_MAP[difficulty] || difficulty || '-'
+
+const getDifficultyTagType = (difficulty) => {
+  if (difficulty === 'easy') {
+    return 'success'
   }
-  return textMap[status] || status
+  if (difficulty === 'medium') {
+    return 'warning'
+  }
+  if (difficulty === 'hard') {
+    return 'danger'
+  }
+  return 'info'
 }
 
-// 获取课程名称
-const getCourseName = (courseId) => {
-  const course = courses.value.find(item => item.id === courseId)
-  return course ? course.name : '无'
+const getStatusLabel = (status) => STATUS_LABEL_MAP[status] || status || '-'
+
+const getStatusTagType = (status) => {
+  if (status === 'published') {
+    return 'success'
+  }
+  if (status === 'draft') {
+    return 'warning'
+  }
+  if (status === 'manual') {
+    return 'info'
+  }
+  return ''
 }
 
-// 加载实验列表
-const loadExperiments = () => {
-  // TODO: 真实API接口 - 获取实验列表
-  // axios.get('/api/admin/experiments', {
-  //   params: {
-  //     page: currentPage.value,
-  //     pageSize: pageSize.value,
-  //     keyword: searchKeyword.value,
-  //     status: filterStatus.value,
-  //     difficulty: filterDifficulty.value
-  //   }
-  // })
-  // .then(response => {
-  //   experiments.value = response.data.data
-  //   totalExperiments.value = response.data.total
-  // })
-  // .catch(error => {
-  //   ElMessage.error('加载实验列表失败：' + error.message)
-  // })
+const normalizeExperiment = (item = {}) => ({
+  ...item,
+  title: item.title || '',
+  lab_key: item.lab_key || '',
+  description: item.description || '',
+  difficulty: item.difficulty || '',
+  lab_status: item.lab_status || 'manual',
+  score: Number(item.score || 0),
+  course_id: item.course_id ?? null,
+  course_title: item.course_title || '',
+  host_port: item.host_port ?? null,
+  entry_path: item.entry_path || '/',
+  compose_path: item.compose_path || '',
+  manifest_path: item.manifest_path || '',
+  create_time: item.create_time || ''
+})
 
-  // Mock数据
-  setTimeout(() => {
-    const mockExperiments = [
-      {
-        id: 1,
-        name: 'SQL注入基础实验',
-        description: '学习SQL注入的基本原理和防护方法',
-        courseId: 2,
-        courseName: 'Web安全渗透测试',
-        difficulty: '简单',
-        type: 'Web安全',
-        status: 'published',
-        duration: 60,
-        passCount: 95,
-        totalCount: 120,
-        passRate: 0.79,
-        createTime: '2024-01-20 14:30:00'
-      },
-      {
-        id: 2,
-        name: 'XSS跨站脚本攻击实验',
-        description: '理解XSS攻击的工作原理和防御措施',
-        courseId: 2,
-        courseName: 'Web安全渗透测试',
-        difficulty: '中等',
-        type: 'Web安全',
-        status: 'published',
-        duration: 90,
-        passCount: 82,
-        totalCount: 115,
-        passRate: 0.71,
-        createTime: '2024-02-05 10:15:00'
-      },
-      {
-        id: 3,
-        name: '密码破解实验',
-        description: '学习密码破解技术和密码安全策略',
-        courseId: 3,
-        courseName: '密码学原理与应用',
-        difficulty: '困难',
-        type: '密码学',
-        status: 'published',
-        duration: 120,
-        passCount: 58,
-        totalCount: 92,
-        passRate: 0.63,
-        createTime: '2024-03-10 16:45:00'
-      },
-      {
-        id: 4,
-        name: '网络嗅探与ARP欺骗实验',
-        description: '掌握网络嗅探和ARP欺骗的原理与防护',
-        courseId: 4,
-        courseName: '网络攻防实战',
-        difficulty: '困难',
-        type: '网络安全',
-        status: 'draft',
-        duration: 150,
-        passCount: 0,
-        totalCount: 0,
-        passRate: 0,
-        createTime: '2024-03-25 09:20:00'
-      },
-      {
-        id: 5,
-        name: '文件上传漏洞实验',
-        description: '学习文件上传漏洞的利用和防护方法',
-        courseId: 2,
-        courseName: 'Web安全渗透测试',
-        difficulty: '中等',
-        type: 'Web安全',
-        status: 'published',
-        duration: 75,
-        passCount: 78,
-        totalCount: 105,
-        passRate: 0.74,
-        createTime: '2024-04-12 13:50:00'
+const filteredExperiments = computed(() => {
+  const keyword = searchKeyword.value.trim().toLowerCase()
+
+  return experiments.value.filter((item) => {
+    if (keyword) {
+      const text = `${item.title} ${item.lab_key} ${item.description}`.toLowerCase()
+      if (!text.includes(keyword)) {
+        return false
       }
-    ]
-
-    // 模拟筛选和搜索
-    let filtered = [...mockExperiments]
-    if (searchKeyword.value) {
-      filtered = filtered.filter(experiment => 
-        experiment.name.includes(searchKeyword.value) || 
-        experiment.description.includes(searchKeyword.value)
-      )
-    }
-    if (filterStatus.value) {
-      filtered = filtered.filter(experiment => experiment.status === filterStatus.value)
-    }
-    if (filterDifficulty.value) {
-      filtered = filtered.filter(experiment => experiment.difficulty === filterDifficulty.value)
     }
 
-    totalExperiments.value = filtered.length
-    experiments.value = filtered.slice(
-      (currentPage.value - 1) * pageSize.value,
-      currentPage.value * pageSize.value
-    )
-  }, 500)
+    if (filterCourseId.value !== '' && Number(item.course_id || 0) !== Number(filterCourseId.value)) {
+      return false
+    }
+
+    if (filterDifficulty.value && item.difficulty !== filterDifficulty.value) {
+      return false
+    }
+
+    if (filterStatus.value && item.lab_status !== filterStatus.value) {
+      return false
+    }
+
+    return true
+  })
+})
+
+const totalExperiments = computed(() => filteredExperiments.value.length)
+
+const pagedExperiments = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value
+  return filteredExperiments.value.slice(start, start + pageSize.value)
+})
+
+watch(totalExperiments, (total) => {
+  const pageCount = Math.max(1, Math.ceil(total / pageSize.value))
+  if (currentPage.value > pageCount) {
+    currentPage.value = pageCount
+  }
+})
+
+const fillForm = (row = {}) => {
+  Object.assign(experimentForm, createEmptyForm(), {
+    id: row.id ?? null,
+    title: row.title || '',
+    labKey: row.lab_key || '',
+    description: row.description || '',
+    difficulty: row.difficulty || 'easy',
+    labStatus: row.lab_status || 'published',
+    score: Number(row.score || 0),
+    courseId: row.course_id ?? '',
+    hostPort: row.host_port ?? null,
+    entryPath: row.entry_path || '/',
+    composePath: row.compose_path || '',
+    manifestPath: row.manifest_path || '',
+    flag: row.flag || ''
+  })
 }
 
-// 搜索和筛选
+const loadPageData = async () => {
+  loading.value = true
+  try {
+    const [experimentResponse, courseResponse] = await Promise.all([
+      experimentApi.getExperiments(),
+      listCourses({ page: 1, pageSize: 500 })
+    ])
+
+    experiments.value = Array.isArray(experimentResponse.data)
+      ? experimentResponse.data.map(normalizeExperiment)
+      : []
+
+    courses.value = Array.isArray(courseResponse.data)
+      ? courseResponse.data.map((item) => ({
+          id: item.id,
+          title: item.title || item.name || `课程 ${item.id}`
+        }))
+      : []
+  } catch (error) {
+    experiments.value = []
+    courses.value = []
+  } finally {
+    loading.value = false
+  }
+}
+
 const handleSearch = () => {
   currentPage.value = 1
-  loadExperiments()
-}
-
-const handleFilter = () => {
-  currentPage.value = 1
-  loadExperiments()
 }
 
 const resetSearch = () => {
   searchKeyword.value = ''
-  filterStatus.value = ''
+  filterCourseId.value = ''
   filterDifficulty.value = ''
+  filterStatus.value = ''
   currentPage.value = 1
-  loadExperiments()
 }
 
-// 分页处理
 const handleSizeChange = (size) => {
   pageSize.value = size
   currentPage.value = 1
-  loadExperiments()
 }
 
-const handleCurrentChange = (current) => {
-  currentPage.value = current
-  loadExperiments()
+const handleCurrentChange = (page) => {
+  currentPage.value = page
 }
 
-// 添加实验
-const handleAddExperiment = () => {
-  dialogTitle.value = '添加实验'
-  experimentForm.value = {
-    id: '',
-    name: '',
-    description: '',
-    courseId: '',
-    courseName: '',
-    difficulty: '简单',
-    type: 'Web安全',
-    status: 'published',
-    duration: 60
-  }
+const handleAddExperiment = async () => {
+  isEditMode.value = false
+  fillForm()
   dialogVisible.value = true
+  await nextTick()
+  experimentFormRef.value?.clearValidate()
 }
 
-// 编辑实验
-const handleEditExperiment = (row) => {
-  dialogTitle.value = '编辑实验'
-  experimentForm.value = { ...row }
+const handleEditExperiment = async (row) => {
+  isEditMode.value = true
+  fillForm(row)
   dialogVisible.value = true
+  await nextTick()
+  experimentFormRef.value?.clearValidate()
 }
 
-// 查看实验
-const handleViewExperiment = (row) => {
-  // TODO: 跳转到实验详情页面
-  ElMessage.info('查看实验：' + row.name)
-}
+const handleDeleteExperiment = async (row) => {
+  try {
+    await ElMessageBox.confirm(`确定删除实验“${row.title}”吗？`, '删除确认', {
+      type: 'warning',
+      confirmButtonText: '删除',
+      cancelButtonText: '取消'
+    })
 
-// 删除实验
-const handleDeleteExperiment = (row) => {
-  ElMessageBox.confirm('确定要删除实验《' + row.name + '》吗？删除后不可恢复。', '删除确认', {
-    confirmButtonText: '确定',
-    cancelButtonText: '取消',
-    type: 'warning'
-  })
-  .then(() => {
-    // TODO: 真实API接口 - 删除实验
-    // axios.delete('/api/admin/experiments/' + row.id)
-    // .then(() => {
-    //   ElMessage.success('实验删除成功')
-    //   loadExperiments()
-    // })
-    // .catch(error => {
-    //   ElMessage.error('删除实验失败：' + error.message)
-    // })
-
-    // Mock删除
-    setTimeout(() => {
-      ElMessage.success('实验删除成功')
-      loadExperiments()
-    }, 300)
-  })
-  .catch(() => {
-    // 取消删除
-  })
-}
-
-// 提交表单
-const handleSubmit = () => {
-  if (!experimentFormRef.value) return
-  
-  experimentFormRef.value.validate((valid) => {
-    if (valid) {
-      // 更新课程名称
-      experimentForm.value.courseName = getCourseName(experimentForm.value.courseId)
-      
-      // TODO: 真实API接口 - 添加/编辑实验
-      // const method = experimentForm.value.id ? 'put' : 'post'
-      // const url = experimentForm.value.id ? `/api/admin/experiments/${experimentForm.value.id}` : '/api/admin/experiments'
-      // axios[method](url, experimentForm.value)
-      // .then(() => {
-      //   ElMessage.success(dialogTitle.value + '成功')
-      //   dialogVisible.value = false
-      //   loadExperiments()
-      // })
-      // .catch(error => {
-      //   ElMessage.error(dialogTitle.value + '失败：' + error.message)
-      // })
-
-      // Mock提交
-      setTimeout(() => {
-        ElMessage.success(dialogTitle.value + '成功')
-        dialogVisible.value = false
-        loadExperiments()
-      }, 500)
-    } else {
-      return false
+    await experimentApi.deleteExperiment(row.id)
+    ElMessage.success('实验删除成功')
+    await loadPageData()
+  } catch (error) {
+    if (error === 'cancel') {
+      return
     }
-  })
+  }
 }
 
-// 页面加载时初始化
+const handleSubmit = async () => {
+  if (!experimentFormRef.value) {
+    return
+  }
+
+  try {
+    await experimentFormRef.value.validate()
+    submitting.value = true
+
+    const payload = {
+      title: experimentForm.title.trim(),
+      lab_key: experimentForm.labKey.trim(),
+      description: experimentForm.description.trim() || null,
+      difficulty: experimentForm.difficulty,
+      lab_status: experimentForm.labStatus,
+      score: Number(experimentForm.score || 0),
+      course_id: experimentForm.courseId || null,
+      host_port: experimentForm.hostPort || null,
+      entry_path: experimentForm.entryPath.trim() || '/',
+      compose_path: experimentForm.composePath.trim() || null,
+      manifest_path: experimentForm.manifestPath.trim() || null,
+      flag: experimentForm.flag.trim() || null
+    }
+
+    if (isEditMode.value && experimentForm.id) {
+      await experimentApi.updateExperiment(experimentForm.id, payload)
+      ElMessage.success('实验已更新')
+    } else {
+      await experimentApi.createExperiment(payload)
+      ElMessage.success('实验创建成功')
+    }
+
+    dialogVisible.value = false
+    await loadPageData()
+    currentPage.value = 1
+  } finally {
+    submitting.value = false
+  }
+}
+
 onMounted(() => {
-  loadExperiments()
+  loadPageData()
 })
 </script>
 
 <style scoped>
 .experiment-manage-container {
-  background: rgba(15, 23, 42, 0.6);
-  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.72);
+  border-radius: 12px;
   padding: 2rem;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.16);
+  border: 1px solid rgba(148, 163, 184, 0.16);
 }
 
 .page-header {
-  margin-bottom: 2rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
 }
 
 .page-title {
-  font-size: 1.8rem;
-  font-weight: 600;
-  margin: 0 0 0.5rem 0;
+  margin: 0;
+  font-size: 1.9rem;
+  font-weight: 700;
 }
 
 .page-subtitle {
+  margin: 0.45rem 0 0;
   color: var(--text-secondary);
-  margin: 0;
 }
 
 .operation-area {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 2rem;
-  flex-wrap: wrap;
-  gap: 1rem;
+  margin-bottom: 1.5rem;
 }
 
 .search-filter {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 1rem;
-}
-
-.action-buttons {
-  display: flex;
-  gap: 0.5rem;
+  display: grid;
+  grid-template-columns: minmax(260px, 1.6fr) repeat(3, minmax(150px, 1fr)) auto auto;
+  gap: 0.75rem;
 }
 
 .experiment-list {
-  margin-bottom: 2rem;
+  margin-bottom: 1.5rem;
+}
+
+.path-text {
+  word-break: break-all;
 }
 
 .pagination {
@@ -612,29 +561,35 @@ onMounted(() => {
   justify-content: flex-end;
 }
 
-/* 响应式设计 */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 1rem;
+}
+
+@media (max-width: 1200px) {
+  .search-filter {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 768px) {
   .experiment-manage-container {
     padding: 1rem;
   }
 
-  .operation-area {
+  .page-header {
     flex-direction: column;
     align-items: stretch;
   }
 
-  .search-filter {
-    justify-content: stretch;
+  .search-filter,
+  .form-grid {
+    grid-template-columns: 1fr;
   }
 
-  .search-filter .el-input {
-    width: 100% !important;
-    margin-right: 0 !important;
-  }
-
-  .search-filter .el-select {
-    width: 100% !important;
-    margin-right: 0 !important;
+  .pagination {
+    justify-content: center;
   }
 }
 </style>

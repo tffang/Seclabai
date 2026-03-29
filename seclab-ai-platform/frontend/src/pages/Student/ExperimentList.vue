@@ -27,6 +27,30 @@
         </div>
       </section>
 
+      <section v-if="runningInstance || cooldownExperiments.length > 0" class="runtime-card">
+        <div v-if="runningInstance" class="runtime-row running">
+          <div class="runtime-main">
+            <strong>当前正在运行：</strong>
+            <span>{{ runningInstance.experiment_title || `实验 #${runningInstance.experiment_id}` }}</span>
+          </div>
+          <div class="runtime-actions">
+            <el-button size="small" @click="openExperiment(runningInstance.experiment_id)">去当前实验</el-button>
+            <el-button
+              size="small"
+              type="danger"
+              :loading="stopRunningLoading"
+              @click="handleStopRunningInstance"
+            >
+              关闭后继续
+            </el-button>
+          </div>
+        </div>
+        <div v-if="cooldownExperiments.length > 0" class="runtime-row cool">
+          <strong>冷却中：</strong>
+          <span>{{ cooldownSummary }}</span>
+        </div>
+      </section>
+
       <section class="toolbar-card">
         <el-input
           v-model="keyword"
@@ -96,10 +120,12 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import Layout from './Layout.vue'
 import { experimentApi } from '../../api/experiment'
+import { labApi } from '../../api/lab'
 
 const router = useRouter()
 
@@ -110,6 +136,11 @@ const statusFilter = ref('')
 
 const experiments = ref([])
 const progressMap = ref({})
+const summaryData = ref(null)
+const myInstances = ref([])
+const stopRunningLoading = ref(false)
+
+let cooldownTimer = null
 
 function normalizeDifficulty(value) {
   const raw = String(value || '').toLowerCase()
@@ -141,20 +172,61 @@ function formatDate(value) {
   return `${y}-${m}-${d}`
 }
 
+function formatDuration(value) {
+  const seconds = Math.max(0, Number(value || 0))
+  const minutes = Math.floor(seconds / 60)
+  const rest = seconds % 60
+  if (minutes <= 0) {
+    return `${rest}秒`
+  }
+  return `${minutes}分${String(rest).padStart(2, '0')}秒`
+}
+
+function stopCooldownTimer() {
+  if (!cooldownTimer) return
+  clearInterval(cooldownTimer)
+  cooldownTimer = null
+}
+
+function syncCooldownTimer() {
+  stopCooldownTimer()
+  const hasCooldown = myInstances.value.some((item) => Number(item.cooldown_remaining_seconds || 0) > 0)
+  if (!hasCooldown) return
+
+  cooldownTimer = setInterval(() => {
+    myInstances.value = myInstances.value.map((item) => {
+      const remain = Number(item.cooldown_remaining_seconds || 0)
+      if (remain <= 0) return item
+      return {
+        ...item,
+        cooldown_remaining_seconds: remain - 1
+      }
+    })
+  }, 1000)
+}
+
 function toExcerpt(content) {
   const text = String(content || '暂无实验描述')
   return text.length > 86 ? `${text.slice(0, 86)}...` : text
 }
 
 const normalizedExperiments = computed(() => {
+  const summaryStatusMap = summaryData.value?.status_by_experiment || {}
+
   return (experiments.value || []).map((item) => {
     const progress = progressMap.value[item.id] || {}
     const solved = Number(progress.solved || 0) === 1
     const submitCount = Number(progress.submit_count || 0)
+    const summaryStatus = summaryStatusMap[item.id] || summaryStatusMap[String(item.id)]
 
     let status = 'not_started'
-    if (solved) status = 'completed'
-    else if (submitCount > 0) status = 'in_progress'
+    if (summaryStatus === 'completed' || summaryStatus === 'in_progress' || summaryStatus === 'not_started') {
+      status = summaryStatus
+    } else if (solved) {
+      status = 'completed'
+    } else if (submitCount > 0) {
+      status = 'in_progress'
+    }
 
     let progressPercent = 0
     if (solved) progressPercent = 100
@@ -187,10 +259,50 @@ const filteredExperiments = computed(() => {
   })
 })
 
-const totalExperiments = computed(() => normalizedExperiments.value.length)
-const completedExperiments = computed(() => normalizedExperiments.value.filter((item) => item.status === 'completed').length)
-const inProgressExperiments = computed(() => normalizedExperiments.value.filter((item) => item.status === 'in_progress').length)
-const notStartedExperiments = computed(() => normalizedExperiments.value.filter((item) => item.status === 'not_started').length)
+const totalExperiments = computed(() => {
+  if (summaryData.value) return Number(summaryData.value.total || 0)
+  return normalizedExperiments.value.length
+})
+const completedExperiments = computed(() => {
+  if (summaryData.value) return Number(summaryData.value.completed || 0)
+  return normalizedExperiments.value.filter((item) => item.status === 'completed').length
+})
+const inProgressExperiments = computed(() => {
+  if (summaryData.value) return Number(summaryData.value.in_progress || 0)
+  return normalizedExperiments.value.filter((item) => item.status === 'in_progress').length
+})
+const notStartedExperiments = computed(() => {
+  if (summaryData.value) return Number(summaryData.value.not_started || 0)
+  return normalizedExperiments.value.filter((item) => item.status === 'not_started').length
+})
+
+const runningInstance = computed(() => {
+  return myInstances.value.find((item) => item.status === 'running') || null
+})
+
+const cooldownExperiments = computed(() => {
+  const seen = new Set()
+  const list = []
+  for (const item of myInstances.value) {
+    const expId = Number(item.experiment_id)
+    const remain = Number(item.cooldown_remaining_seconds || 0)
+    if (item.status !== 'stopped' || expId <= 0 || remain <= 0 || seen.has(expId)) {
+      continue
+    }
+    seen.add(expId)
+    list.push(item)
+  }
+  return list
+})
+
+const cooldownSummary = computed(() => {
+  return cooldownExperiments.value
+    .map((item) => {
+      const title = item.experiment_title || `实验 #${item.experiment_id}`
+      return `${title}（${formatDuration(item.cooldown_remaining_seconds)}）`
+    })
+    .join('，')
+})
 
 function progressColor(item) {
   if (item.status === 'completed') return '#22c55e'
@@ -202,21 +314,60 @@ function openExperiment(experimentId) {
   router.push(`/student/experiment/${experimentId}`)
 }
 
+async function handleStopRunningInstance() {
+  if (!runningInstance.value?.id) return
+
+  stopRunningLoading.value = true
+  try {
+    await labApi.updateInstanceStatus(runningInstance.value.id, 'stopped')
+    ElMessage.success('已关闭正在运行的实验')
+    await loadData()
+  } catch (error) {
+    ElMessage.error(error?.response?.data?.message || '关闭实验失败')
+  } finally {
+    stopRunningLoading.value = false
+  }
+}
+
 async function loadData() {
   loading.value = true
   try {
-    const [experimentsPayload, progressPayload] = await Promise.all([
+    const [experimentsResult, progressResult, summaryResult, myInstancesResult] = await Promise.allSettled([
       experimentApi.getExperiments(),
-      experimentApi.getMyProgress()
+      experimentApi.getMyProgress(),
+      experimentApi.getMySummary(),
+      labApi.getMyInstances()
     ])
 
-    experiments.value = experimentsPayload?.data || []
-
-    const nextMap = {}
-    for (const row of progressPayload?.data || []) {
-      nextMap[row.experiment_id] = row
+    if (experimentsResult.status !== 'fulfilled') {
+      throw experimentsResult.reason
     }
-    progressMap.value = nextMap
+
+    experiments.value = experimentsResult.value?.data || []
+
+    if (progressResult.status === 'fulfilled') {
+      const nextMap = {}
+      for (const row of progressResult.value?.data || []) {
+        nextMap[row.experiment_id] = row
+      }
+      progressMap.value = nextMap
+    } else {
+      progressMap.value = {}
+    }
+
+    if (summaryResult.status === 'fulfilled') {
+      summaryData.value = summaryResult.value?.data || null
+    } else {
+      summaryData.value = null
+    }
+
+    if (myInstancesResult.status === 'fulfilled') {
+      myInstances.value = Array.isArray(myInstancesResult.value?.data) ? myInstancesResult.value.data : []
+    } else {
+      myInstances.value = []
+    }
+
+    syncCooldownTimer()
   } catch (error) {
     ElMessage.error(error?.response?.data?.message || '获取实验列表失败')
   } finally {
@@ -225,6 +376,7 @@ async function loadData() {
 }
 
 onMounted(loadData)
+onBeforeUnmount(stopCooldownTimer)
 </script>
 
 <style scoped>
@@ -235,12 +387,13 @@ onMounted(loadData)
 }
 
 .hero-card,
+.runtime-card,
 .toolbar-card,
 .exp-card,
 .empty-card {
   border-radius: 16px;
   border: 1px solid rgba(59, 130, 246, 0.35);
-  background: linear-gradient(180deg, rgba(5, 16, 44, 0.95), rgba(6, 18, 46, 0.95));
+  background: linear-gradient(180deg, rgba(12, 32, 80, 0.3), rgba(10, 28, 70, 0.35));
   box-shadow: 0 14px 32px rgba(2, 8, 24, 0.35);
 }
 
@@ -312,6 +465,47 @@ onMounted(loadData)
   gap: 10px;
 }
 
+.runtime-card {
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+}
+
+.runtime-row {
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.runtime-row.running {
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  background: rgba(127, 29, 29, 0.25);
+  color: #fecaca;
+}
+
+.runtime-row.cool {
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(14, 116, 144, 0.2);
+  color: #bae6fd;
+}
+
+.runtime-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.runtime-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .search-input :deep(.el-input__wrapper),
 .tool-select :deep(.el-select__wrapper) {
   background: rgba(7, 20, 48, 0.85);
@@ -326,7 +520,7 @@ onMounted(loadData)
 
 .list-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -427,6 +621,18 @@ onMounted(loadData)
   }
 
   .toolbar-card {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 1280px) {
+  .list-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .list-grid {
     grid-template-columns: 1fr;
   }
 }

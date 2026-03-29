@@ -141,8 +141,8 @@ const fetchDashboardData = async () => {
 }
 
 .feature-card {
-  background: rgba(15, 23, 42, 0.8);
-  border: 1px solid rgba(79, 172, 254, 0.2);
+  background: linear-gradient(180deg, rgba(12, 32, 80, 0.3), rgba(10, 28, 70, 0.35));
+  border: 1px solid rgba(79, 172, 254, 0.35);
   border-radius: 16px;
   padding: 2.5rem 2rem;
   cursor: pointer;

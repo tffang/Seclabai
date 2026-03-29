@@ -1,10 +1,10 @@
 <template>
   <div class="teacher-layout">
-    <!-- 顶部导航栏 -->
     <header class="top-nav">
       <div class="nav-left">
         <h1 class="logo">Sec Lab <span class="teacher-badge">教师端</span></h1>
       </div>
+
       <div class="nav-center">
         <el-menu
           :default-active="activeNav"
@@ -33,42 +33,39 @@
           </el-menu-item>
         </el-menu>
       </div>
+
       <div class="nav-right">
-        <el-button link icon="el-icon-user" @click="$router.push('/teacher/profile')">
-          个人中心
-        </el-button>
-        <el-button link icon="el-icon-switch-button" @click="logout">
-          退出登录
-        </el-button>
+        <el-button link @click="$router.push('/teacher/profile')">个人中心</el-button>
+        <el-button link @click="logout">退出登录</el-button>
       </div>
     </header>
 
-    <!-- 主内容区 -->
     <main class="main-content">
-      <slot></slot>
+      <slot />
     </main>
   </div>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { computed } from 'vue'
+import { ElMessage } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
 
 const route = useRoute()
 const router = useRouter()
 
-// 计算当前激活的导航项
 const activeNav = computed(() => {
-  return route.path
+  if (route.path.startsWith('/teacher/experiments')) return '/teacher/experiments'
+  if (route.path.startsWith('/teacher/students')) return '/teacher/students'
+  return '/teacher/courses'
 })
 
-// 退出登录
 const logout = () => {
-  // 移除本地存储的token和用户信息
-  localStorage.removeItem('token')
-  localStorage.removeItem('userInfo')
-  // 跳转到登录页面
-  router.push('/')
+  sessionStorage.removeItem('userInfo')
+  sessionStorage.removeItem('token')
+  sessionStorage.removeItem('isLoggedIn')
+  ElMessage.success('退出登录成功')
+  router.push('/login')
 }
 </script>
 
@@ -146,7 +143,6 @@ const logout = () => {
   margin: 0 auto;
 }
 
-/* 响应式设计 */
 @media (max-width: 768px) {
   .top-nav {
     padding: 0.8rem 1rem;
@@ -185,7 +181,7 @@ const logout = () => {
   .menu-text {
     font-size: 0.8rem;
   }
-  
+
   .el-menu-item {
     padding: 0 8px !important;
   }

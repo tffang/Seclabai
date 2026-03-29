@@ -21,6 +21,8 @@ pnpm-debug.log*
 *.tmp
 *.temp
 .cache/
+~$*.docx
+labs/challenges/xss-lab/php-8.2-apache.tar
 
 # Environment variables
 .env

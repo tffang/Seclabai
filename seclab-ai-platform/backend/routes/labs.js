@@ -27,7 +27,9 @@ function mapInstance(row) {
     ...row,
     target_url: row.container_ip || '',
     entry_path: row.entry_path || '/',
-    host_port: row.host_port || null
+    host_port: row.host_port || null,
+    cooldown_remaining_seconds: Number(row.cooldown_remaining_seconds || 0),
+    cooldown_total_seconds: Number(row.cooldown_total_seconds || 0)
   };
 }
 
@@ -131,9 +133,17 @@ router.post('/instances', authenticateToken, async (req, res, next) => {
     }
 
     if (runningRows.length >= runtimeMeta.maxConcurrentPerUser) {
+      const blocking = runningRows[0] || null;
       return res.status(409).json({
         success: false,
-        message: '你当前已有运行中的实验环境，请先关闭后再启动新的实验'
+        message: '你当前已有运行中的实验环境，请先关闭后再启动新的实验',
+        data: blocking
+          ? {
+              blocking_instance_id: blocking.id,
+              blocking_experiment_id: blocking.experiment_id,
+              blocking_experiment_title: blocking.experiment_title || ''
+            }
+          : null
       });
     }
 
@@ -190,6 +200,12 @@ router.post('/instances', authenticateToken, async (req, res, next) => {
     });
   } catch (error) {
     const message = String(error?.message || '').toLowerCase();
+    if (message.includes('access is denied') || message.includes('permission denied')) {
+      return res.status(503).json({
+        success: false,
+        message: 'Docker 权限不足，请使用管理员终端启动后端，或重新登录系统后重试'
+      });
+    }
     if (message.includes('docker') || message.includes('compose')) {
       return res.status(503).json({
         success: false,
@@ -228,10 +244,19 @@ router.get('/instances/my', authenticateToken, async (req, res, next) => {
     );
 
     const mapped = rows.map((row) => {
+      const runtimeMeta = loadRuntimeMeta(row);
+      const cooldownTotalSeconds = runtimeMeta.cooldownSeconds || 0;
+      const cooldownAnchor = row.stop_time || row.update_time || row.start_time;
+      const cooldownRemainingSeconds =
+        row.status === 'stopped' && cooldownTotalSeconds > 0
+          ? computeCooldownRemainingSeconds(cooldownAnchor, cooldownTotalSeconds)
+          : 0;
       const fallbackUrl = row.host_port ? buildTargetUrl(row.host_port, row.entry_path) : '';
       return mapInstance({
         ...row,
-        container_ip: row.container_ip || fallbackUrl
+        container_ip: row.container_ip || fallbackUrl,
+        cooldown_total_seconds: cooldownTotalSeconds,
+        cooldown_remaining_seconds: cooldownRemainingSeconds
       });
     });
 

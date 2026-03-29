@@ -1,10 +1,10 @@
 <template>
   <div class="student-layout">
-    <!-- 顶部导航栏 -->
     <header class="top-nav">
       <div class="nav-left">
         <h1 class="logo">Sec Lab</h1>
       </div>
+
       <div class="nav-center">
         <el-menu
           :default-active="activeNav"
@@ -38,69 +38,55 @@
           </el-menu-item>
         </el-menu>
       </div>
+
       <div class="nav-right">
-        <el-button link icon="el-icon-user" @click="$router.push('/student/profile')">
-          个人中心
-        </el-button>
-        <el-button link icon="el-icon-robot" @click="$router.push('/student/ai-helper')">
-          AI助手
-        </el-button>
-        <el-button link icon="el-icon-switch-button" @click="logout">
-          退出登录
-        </el-button>
+        <el-button link @click="$router.push('/student/profile')">个人中心</el-button>
+        <el-button link @click="$router.push('/student/ai-helper')">AI 助手</el-button>
+        <el-button link @click="logout">退出登录</el-button>
       </div>
     </header>
 
-    <!-- 主内容区 -->
     <main class="main-content">
-      <slot></slot>
+      <slot />
     </main>
 
-    <!-- 页脚 -->
     <footer class="footer">
       <div class="footer-content">
         <div class="footer-logo">Sec Lab</div>
         <div class="footer-info">
-          <p>© 2024 Sec Lab. All rights reserved.</p>
-          <p>安全实验学习平台</p>
+          <p>&copy; 2026 Sec Lab. All rights reserved.</p>
+          <p>网络安全实验学习平台</p>
         </div>
       </div>
     </footer>
 
-    <!-- AI助手悬浮按钮 -->
-    <div class="ai-float-btn" @click="$router.push('/student/ai-helper')">
-      <i class="el-icon-robot"></i>
-    </div>
+    <AIFloatingChat />
   </div>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed } from 'vue'
 import { ElMessage } from 'element-plus'
+import { useRoute, useRouter } from 'vue-router'
+import AIFloatingChat from '../../components/AIFloatingChat.vue'
 
 const route = useRoute()
 const router = useRouter()
 
-// 计算当前激活的导航项
 const activeNav = computed(() => {
-  return route.path
+  if (route.path.startsWith('/student/course')) return '/student/courses'
+  if (route.path.startsWith('/student/experiment')) return '/student/experiments'
+  if (route.path.startsWith('/student/community')) return '/student/community'
+  return '/student/dashboard'
 })
 
-// 退出登录功能
 const logout = () => {
-  // 清除本地存储的用户信息
-  localStorage.removeItem('userInfo')
-  localStorage.removeItem('token')
-  
-  // 显示退出成功消息
+  sessionStorage.removeItem('userInfo')
+  sessionStorage.removeItem('token')
+  sessionStorage.removeItem('isLoggedIn')
   ElMessage.success('退出登录成功')
-  
-  // 跳转到登录页面
   router.push('/login')
 }
-
-// AI助手功能已移至独立页面
 </script>
 
 <style scoped>
@@ -165,31 +151,39 @@ const logout = () => {
   margin: 0 auto;
 }
 
-.ai-float-btn {
-  position: fixed;
-  bottom: 2rem;
-  right: 2rem;
-  width: 60px;
-  height: 60px;
-  background: var(--primary-color);
-  border-radius: 50%;
-  display: flex;
-  justify-content: center;
-  align-items: center;
+.footer {
+  background: rgba(15, 23, 42, 0.9);
+  border-top: 1px solid rgba(79, 172, 254, 0.2);
+  padding: 2rem 1rem;
+  margin-top: 4rem;
+}
+
+.footer-content {
+  max-width: 1200px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.footer-logo {
   font-size: 1.5rem;
-  color: white;
-  box-shadow: 0 4px 15px rgba(64, 158, 255, 0.4);
-  cursor: pointer;
-  transition: all 0.3s ease;
-  z-index: 1000;
+  font-weight: 700;
+  margin-bottom: 1rem;
+  background: linear-gradient(135deg, #4facfe 0%, #e052ed 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
 }
 
-.ai-float-btn:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 6px 20px rgba(64, 158, 255, 0.6);
+.footer-info {
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.9rem;
+  line-height: 1.6;
 }
 
-/* 响应式设计 */
+.footer-info p {
+  margin: 0.5rem 0;
+}
+
 @media (max-width: 768px) {
   .top-nav {
     padding: 0.8rem 1rem;
@@ -228,43 +222,9 @@ const logout = () => {
   .menu-text {
     font-size: 0.8rem;
   }
-  
+
   .el-menu-item {
     padding: 0 8px !important;
   }
-}
-
-/* 页脚样式 */
-.footer {
-  background: rgba(15, 23, 42, 0.9);
-  border-top: 1px solid rgba(79, 172, 254, 0.2);
-  padding: 2rem 1rem;
-  margin-top: 4rem;
-}
-
-.footer-content {
-  max-width: 1200px;
-  margin: 0 auto;
-  text-align: center;
-}
-
-.footer-logo {
-  font-size: 1.5rem;
-  font-weight: 700;
-  margin-bottom: 1rem;
-  background: linear-gradient(135deg, #4facfe 0%, #e052ed 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-.footer-info {
-  color: rgba(255, 255, 255, 0.7);
-  font-size: 0.9rem;
-  line-height: 1.6;
-}
-
-.footer-info p {
-  margin: 0.5rem 0;
 }
 </style>
